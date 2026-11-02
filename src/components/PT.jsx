@@ -1,6 +1,6 @@
 import {useState, useEffect, Fragment} from 'react'
 import {useSyncedState} from '../useSyncedState.js'
-import {TODAY, TRAINERS, PT_DATA, PT_MEMBERS_INIT, DAYS} from '../data.js'
+import {TODAY, TRAINERS, PT_DATA, PT_MEMBERS_INIT, DAYS, ML} from '../data.js'
 import {getPtHoursSettings, subscribePtHoursSettings, buildHourSlots} from '../ptHoursSettings.js'
 
 function emptyForm() {
@@ -61,6 +61,22 @@ export default function PT({role, myTrainer, onOpenDiary}) {
     const mHalf = pts.filter(p=>p.type==='half' && inMonth(p)).length
     const mFull = pts.filter(p=>p.type==='full' && inMonth(p)).length
     return {mHalf, mFull}
+  })()
+
+  // 예약이 있는 달마다 하프PT·일반PT 횟수, 총 횟수, 총 시간(하프 30분·일반 50분 기준)을 집계합니다. 최근 달이 먼저 나오도록 정렬.
+  const monthlyBreakdown = (() => {
+    const map = {}
+    pts.forEach(p => {
+      const dt = dateKeyToDate(p.dateKey)
+      const key = `${dt.getFullYear()}-${String(dt.getMonth()+1).padStart(2,'0')}`
+      if (!map[key]) map[key] = {half:0, full:0}
+      map[key][p.type]++
+    })
+    return Object.keys(map).sort().reverse().map(key => {
+      const [y,m] = key.split('-')
+      const {half:h, full:f} = map[key]
+      return {key, y:+y, m:+m, half:h, full:f, total:h+f, hours: Math.round((h*30+f*60)/60*10)/10}
+    })
   })()
 
   // 회원의 현재(가장 최근) 계약 id. 새로 등록하는 예약에 이 id를 함께 저장해두면, 재등록 이후에도
@@ -291,6 +307,37 @@ export default function PT({role, myTrainer, onOpenDiary}) {
             </tbody>
           </table>
         </div>
+      </div>
+      <div className="card" style={{marginTop:16}}>
+        <div className="card-title">월별 PT 통계 <span style={{fontSize:11,color:'var(--text3)'}}>{effectiveTrainer}</span></div>
+        {monthlyBreakdown.length===0 ? (
+          <div className="empty-state">등록된 예약이 없어요.</div>
+        ) : (
+          <div style={{overflowX:'auto'}}>
+            <table style={{borderCollapse:'collapse',width:'100%',fontSize:13,minWidth:420}}>
+              <thead>
+                <tr style={{borderBottom:'1px solid var(--border-strong)'}}>
+                  <th style={{textAlign:'left',padding:'8px 6px',color:'var(--text3)',fontWeight:500,fontSize:11}}>월</th>
+                  <th style={{textAlign:'right',padding:'8px 6px',color:'var(--text3)',fontWeight:500,fontSize:11}}>하프PT</th>
+                  <th style={{textAlign:'right',padding:'8px 6px',color:'var(--text3)',fontWeight:500,fontSize:11}}>일반PT</th>
+                  <th style={{textAlign:'right',padding:'8px 6px',color:'var(--text3)',fontWeight:500,fontSize:11}}>총 횟수</th>
+                  <th style={{textAlign:'right',padding:'8px 6px',color:'var(--text3)',fontWeight:500,fontSize:11}}>총 시간</th>
+                </tr>
+              </thead>
+              <tbody>
+                {monthlyBreakdown.map(mm=>(
+                  <tr key={mm.key} style={{borderBottom:'0.5px solid var(--border)'}}>
+                    <td style={{padding:'8px 6px',fontWeight:500}}>{mm.y}년 {ML[mm.m-1]}</td>
+                    <td style={{padding:'8px 6px',textAlign:'right',color:'#D4537E'}}>{mm.half}회</td>
+                    <td style={{padding:'8px 6px',textAlign:'right',color:'#378ADD'}}>{mm.full}회</td>
+                    <td style={{padding:'8px 6px',textAlign:'right',fontWeight:500}}>{mm.total}회</td>
+                    <td style={{padding:'8px 6px',textAlign:'right',color:'var(--text3)'}}>{mm.hours}h</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
       </div>
       {modal&&(
         <div className="modal-backdrop" onClick={e=>e.target===e.currentTarget&&setModal(null)}>
