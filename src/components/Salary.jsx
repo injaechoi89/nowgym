@@ -85,6 +85,20 @@ export default function Salary({role, myTrainer}) {
   const cancelConfirmSalary = () => {
     setConfirms(prev => { const mc = {...(prev[key]||{})}; delete mc[myTrainer]; return {...prev, [key]: mc} })
   }
+  const unconfirmedTrainers = TRAINERS.map(t=>t.name).filter(name=>!monthConfirms[name])
+  const [requesting, setRequesting] = useState(false)
+  const requestSalaryConfirm = async () => {
+    if (!unconfirmedTrainers.length) return
+    setRequesting(true)
+    try {
+      await fetch('/api/notify-salary-request', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({trainers: unconfirmedTrainers, monthLabel})})
+      alert(`${unconfirmedTrainers.join(', ')} 선생님에게 ${monthLabel} 급여 확인 요청을 보냈어요.`)
+    } catch {
+      alert('알림 발송에 실패했어요. 다시 시도해주세요.')
+    } finally {
+      setRequesting(false)
+    }
+  }
   return (
     <div>
       <div className="cal-nav" style={{marginBottom:16}}>
@@ -101,6 +115,16 @@ export default function Salary({role, myTrainer}) {
           <div style={{background:'var(--blue)',padding:'12px 16px'}}>
             <div style={{color:'rgba(255,255,255,.85)',fontSize:12,marginBottom:3}}>정우·준혁·건호 합산 {payView==='net'?'실지급액':'세전 월급'} (인재 제외) · {ML[month-1]}</div>
             <div style={{color:'#fff',fontSize:24,fontWeight:600}}>{fmt(excInjaeTotal)}</div>
+          </div>
+          <div style={{padding:'12px 16px',display:'flex',alignItems:'center',gap:10,flexWrap:'wrap'}}>
+            {unconfirmedTrainers.length ? (
+              <>
+                <span style={{fontSize:12,color:'var(--text3)'}}>미확인: {unconfirmedTrainers.join(', ')}</span>
+                <button className="btn btn-g" style={{marginLeft:'auto',fontSize:12,padding:'7px 12px'}} disabled={requesting} onClick={requestSalaryConfirm}>{requesting?'발송중...':`🔔 ${monthLabel} 월급 확인 요청 보내기`}</button>
+              </>
+            ) : (
+              <span style={{fontSize:12,color:'var(--green)'}}>✅ 전 트레이너 확인 완료</span>
+            )}
           </div>
         </div>
       )}
