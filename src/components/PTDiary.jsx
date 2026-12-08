@@ -1,10 +1,31 @@
-import {useState, useEffect} from 'react'
+import {useState, useEffect, useRef} from 'react'
 import {useSyncedState} from '../useSyncedState.js'
 import {TODAY,TRAINERS,EXERCISES_INIT,PT_MEMBERS_INIT,PT_DATA,ML,WD,fmtDate,fmtDateShort,WORKOUT_LOGS_STORE_KEY,WORKOUT_LOGS_INIT,genToken} from '../data.js'
 import {shareKakaoText} from '../kakaoShare.js'
 const exVolume = ex => ex.sets.reduce((a,s)=>a+(parseFloat(s.w)||0)*(parseFloat(s.r)||0),0)
 const dateKeyOf = (y,m0,d) => `${y}-${m0+1}-${d}`
 const dateKeyOfDate = d => dateKeyOf(d.getFullYear(),d.getMonth(),d.getDate())
+
+// 메모 입력칸을 완전 비제어(uncontrolled)로 만듭니다. 타이핑할 때마다 전체 운동 배열(wExs)을
+// 다시 만들어 리렌더링하는 제어(controlled) 입력은, 한글처럼 자모를 조합해서 입력하는 글자에서
+// React의 리렌더링 타이밍과 브라우저의 한글 조합(IME) 타이밍이 꼬여 "안안녕녕"처럼 글자가
+// 중복으로 찍히는 문제를 일으킵니다. 포커스를 벗어날 때만 부모 상태에 반영해서 이를 피합니다.
+function ExMemoInput({value, onCommit}) {
+  const ref = useRef(null)
+  useEffect(() => {
+    if (ref.current && ref.current.value !== value) ref.current.value = value
+  }, [value])
+  return (
+    <input
+      ref={ref}
+      type="text"
+      defaultValue={value}
+      onBlur={e=>{ if (e.target.value !== value) onCommit(e.target.value) }}
+      placeholder="이 종목 메모 (자세, 특이사항 등)"
+      style={{width:'100%',fontSize:12,padding:'6px 8px'}}
+    />
+  )
+}
 export default function PTDiary({role, myTrainer, diaryJump, onDiaryJumpHandled}) {
   const isOwner = role==='원장님'
   const [trainer, setTrainer] = useState('정우')
@@ -386,7 +407,7 @@ export default function PTDiary({role, myTrainer, diaryJump, onDiaryJumpHandled}
                     </div>
                   ))}
                   <button style={{width:'100%',padding:'5px',border:'0.5px dashed var(--border)',background:'transparent',borderRadius:'var(--radius)',fontSize:12,color:'var(--text3)',cursor:'pointer',marginBottom:6}} onClick={()=>addSet(bi)}>+ 세트 추가</button>
-                  <input type="text" value={ex.memo} onChange={e=>updExMemo(bi,e.target.value)} placeholder="이 종목 메모 (자세, 특이사항 등)" style={{width:'100%',fontSize:12,padding:'6px 8px'}}/>
+                  <ExMemoInput value={ex.memo} onCommit={val=>updExMemo(bi,val)}/>
                 </div>
               ))}
               <button className="btn btn-outline" style={{width:'100%',marginBottom:10}} onClick={()=>setExModal(true)}>+ 종목 추가</button>
