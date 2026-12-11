@@ -47,11 +47,15 @@ function buildYTicks(maxVal) {
   return ticks
 }
 
-// 회원의 운동 기록(memberLogs)을 종목별 또는 운동 부위별로 묶어서 날짜에 따른 볼륨(무게×횟수 합)
-// 추이를 보여주는 꺾은선 그래프입니다. 세션 간격이 들쭉날쭉해서(매번 같은 종목을 하지 않음) 모든
-// 계열이 같은 날짜를 공유하지 않으므로, 전체를 가로지르는 크로스헤어 대신 점마다 개별 호버를 씁니다.
+// 회원의 운동 기록(memberLogs)을 "운동 부위 → 그 부위 운동 종목" 2단계로 묶어서 날짜에 따른
+// 볼륨(무게×횟수 합) 추이를 보여주는 꺾은선 그래프입니다. 예전에는 부위 전체를 하나로 합산해서
+// 보여줬는데, 그날 그 부위에 무게 있는 종목이 하나도 없으면(맨몸 운동만 한 날) 합계가 0이 되어
+// 실제로는 퇴보한 게 아닌데도 그래프가 뚝 떨어지는 것처럼 보이는 문제가 있었습니다. 이제는 항상
+// 종목 하나하나의 선으로만 그려서 그 문제가 생기지 않고, 부위 탭은 종목을 쉽게 찾기 위한 분류일
+// 뿐입니다. 세션 간격이 들쭉날쭉해서 모든 종목이 같은 날짜를 공유하지 않으므로, 전체를 가로지르는
+// 크로스헤어 대신 점마다 개별 호버를 씁니다.
 function VolumeTrendChart({logs, exercises}) {
-  const [mode, setMode] = useState('exercise') // 'exercise' | 'part'
+  const [activeCategory, setActiveCategory] = useState(null)
   const [selectedKeys, setSelectedKeys] = useState(null)
   const [hover, setHover] = useState(null)
   const [showTable, setShowTable] = useState(false)
@@ -62,51 +66,50 @@ function VolumeTrendChart({logs, exercises}) {
     return m
   }, [exercises])
 
-  const seriesAll = useMemo(() => {
+  // 실제로 이 회원이 기록을 남긴 부위만 탭으로 보여줍니다(안 해본 부위는 빈 탭으로 뜨지 않음).
+  const categoriesPresent = useMemo(() => {
     const sorted = logs.slice().sort((a,b)=>a.date-b.date)
-    const byKey = {}
+    const byCat = {}
     sorted.forEach(l => {
-      if (mode === 'exercise') {
-        l.exs.forEach(e => {
-          const vol = exVolume(e)
-          if (!byKey[e.name]) byKey[e.name] = {key:e.name, label:e.name, points:[]}
-          const pts = byKey[e.name].points
-          const last = pts[pts.length-1]
-          if (last && last.date.getTime()===l.date.getTime()) last.volume += vol
-          else pts.push({date:l.date, volume:vol})
-        })
-      } else {
-        const byPart = {}
-        l.exs.forEach(e => {
-          const part = categoryOf[e.name] || '기타'
-          byPart[part] = (byPart[part]||0) + exVolume(e)
-        })
-        Object.entries(byPart).forEach(([part,vol]) => {
-          if (!byKey[part]) byKey[part] = {key:part, label:part, points:[]}
-          byKey[part].points.push({date:l.date, volume:vol})
-        })
-      }
+      l.exs.forEach(e => {
+        const cat = categoryOf[e.name] || '기타'
+        const vol = exVolume(e)
+        if (!byCat[cat]) byCat[cat] = {}
+        if (!byCat[cat][e.name]) byCat[cat][e.name] = {key:e.name, label:e.name, points:[]}
+        const pts = byCat[cat][e.name].points
+        const last = pts[pts.length-1]
+        if (last && last.date.getTime()===l.date.getTime()) last.volume += vol
+        else pts.push({date:l.date, volume:vol})
+      })
     })
-    return Object.values(byKey)
-      .map(s => ({...s, total: s.points.reduce((a,p)=>a+p.volume,0)}))
-      .sort((a,b) => b.total-a.total)
-      .slice(0, 8)
-      .map((s,i) => ({...s, color: VOLUME_PALETTE[i]}))
-  }, [logs, mode, categoryOf])
+    return Object.entries(byCat).map(([cat,exMap]) => {
+      const exList = Object.values(exMap)
+        .map(e => ({...e, total: e.points.reduce((a,p)=>a+p.volume,0)}))
+        .sort((a,b)=>b.total-a.total)
+        .slice(0,8)
+        .map((e,i)=>({...e, color: VOLUME_PALETTE[i]}))
+      return {key:cat, exercises:exList, total: exList.reduce((a,e)=>a+e.total,0)}
+    }).sort((a,b)=>b.total-a.total)
+  }, [logs, categoryOf])
 
-  // mode(종목별/부위별)가 바뀔 때만 기본 선택(상위 5개)으로 되돌립니다. logs는 매 렌더마다 새
-  // 배열로 넘어오므로 의존성에 넣지 않습니다 — 그러면 달력에서 다른 달로 넘기기만 해도 같은
-  // 회원을 보고 있는데 매번 선택이 초기화돼버립니다. (회원이 바뀌면 key={selMemberName}로 이
-  // 컴포넌트 자체가 새로 마운트되어 처음부터 다시 시작하므로 따로 처리할 필요가 없습니다.)
-  useEffect(() => { setSelectedKeys(new Set(seriesAll.slice(0,5).map(s=>s.key))) }, [mode]) // eslint-disable-line react-hooks/exhaustive-deps
+  // 탭이 없어졌거나(그 부위 기록이 전부 지워짐) 아직 고르지 않았으면 가장 많이 한 부위를 기본값으로.
+  const effectiveActiveCategory = (activeCategory && categoriesPresent.some(c=>c.key===activeCategory))
+    ? activeCategory : categoriesPresent[0]?.key
+  const activeCat = categoriesPresent.find(c=>c.key===effectiveActiveCategory)
+  const defaultKeysForActive = activeCat ? activeCat.exercises.slice(0,5).map(e=>e.key) : []
+  const effectiveSelectedKeys = selectedKeys ?? new Set(defaultKeysForActive)
 
-  const selected = selectedKeys ? seriesAll.filter(s=>selectedKeys.has(s.key)) : []
+  const selectCategory = catKey => { setActiveCategory(catKey); setSelectedKeys(null) }
   const toggleKey = key => setSelectedKeys(prev => {
-    const next = new Set(prev)
+    const base = prev ?? new Set(defaultKeysForActive)
+    const next = new Set(base)
     if (next.has(key)) next.delete(key)
-    else { if (next.size>=8) return prev; next.add(key) }
+    else { if (next.size>=8) return base; next.add(key) }
     return next
   })
+
+  const seriesAll = activeCat ? activeCat.exercises : []
+  const selected = seriesAll.filter(s=>effectiveSelectedKeys.has(s.key))
 
   if (!logs.length) return null
 
@@ -130,19 +133,20 @@ function VolumeTrendChart({logs, exercises}) {
   return (
     <div className="card" style={{marginTop:12}}>
       <div className="card-title">볼륨 추이 <span style={{fontSize:11,color:'var(--text3)',fontWeight:400}}>무게×횟수 합</span></div>
-      <div style={{display:'flex',gap:6,marginBottom:10,flexWrap:'wrap'}}>
-        <button className={`btn ${mode==='exercise'?'btn-g':'btn-outline'}`} style={{padding:'5px 10px',fontSize:11}} onClick={()=>setMode('exercise')}>종목별</button>
-        <button className={`btn ${mode==='part'?'btn-g':'btn-outline'}`} style={{padding:'5px 10px',fontSize:11}} onClick={()=>setMode('part')}>부위별</button>
-        <button className="btn btn-outline" style={{padding:'5px 10px',fontSize:11,marginLeft:'auto'}} onClick={()=>setShowTable(s=>!s)}>{showTable?'📈 그래프로 보기':'📋 표로 보기'}</button>
-      </div>
-      {seriesAll.length===0 ? (
+      {categoriesPresent.length===0 ? (
         <div style={{textAlign:'center',padding:'1.5rem',color:'var(--text3)',fontSize:12}}>표시할 운동 기록이 없어요.</div>
       ) : (
         <>
+          <div style={{display:'flex',gap:6,marginBottom:8,flexWrap:'wrap'}}>
+            {categoriesPresent.map(cat=>(
+              <button key={cat.key} className={`btn ${cat.key===effectiveActiveCategory?'btn-g':'btn-outline'}`} style={{padding:'6px 12px',fontSize:12}} onClick={()=>selectCategory(cat.key)}>{cat.key}</button>
+            ))}
+            <button className="btn btn-outline" style={{padding:'6px 12px',fontSize:11,marginLeft:'auto'}} onClick={()=>setShowTable(s=>!s)}>{showTable?'📈 그래프로 보기':'📋 표로 보기'}</button>
+          </div>
           <div style={{display:'flex',flexWrap:'wrap',gap:6,marginBottom:10}}>
             {seriesAll.map(s=>{
-              const active = selectedKeys && selectedKeys.has(s.key)
-              const disabledAdd = !active && selectedKeys && selectedKeys.size>=8
+              const active = effectiveSelectedKeys.has(s.key)
+              const disabledAdd = !active && effectiveSelectedKeys.size>=8
               return (
                 <button key={s.key} disabled={disabledAdd} onClick={()=>toggleKey(s.key)}
                   style={{display:'flex',alignItems:'center',gap:5,padding:'4px 9px',borderRadius:20,border:'1px solid '+(active?s.color:'var(--border)'),background:active?s.color+'1a':'transparent',opacity:disabledAdd?0.4:1,cursor:disabledAdd?'default':'pointer',fontSize:11,color:'var(--text2)'}}>
