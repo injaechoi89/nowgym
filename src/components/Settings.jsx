@@ -216,7 +216,12 @@ export default function Settings({ role, myTrainer }) {
               </div>
               <div style={{marginBottom:10}}>
                 <label style={{fontSize:12,color:'var(--text3)',display:'block',marginBottom:4}}>운동 이미지</label>
-                {exForm.imageUrl && <img src={exForm.imageUrl} alt="" style={{width:'100%',maxHeight:160,objectFit:'cover',borderRadius:'var(--radius)',marginBottom:6}}/>}
+                {exForm.imageUrl && (
+                  <div style={{marginBottom:6}}>
+                    <img src={exForm.imageUrl} alt="" style={{width:'100%',maxHeight:160,objectFit:'cover',borderRadius:'var(--radius)',marginBottom:6}}/>
+                    <button type="button" className="btn btn-danger" style={{padding:'5px 10px',fontSize:12}} onClick={()=>setExForm(f=>({...f,imageUrl:''}))}>이미지 삭제</button>
+                  </div>
+                )}
                 <input type="file" accept="image/*" onChange={onExImageChange}/>
                 {exUploading && <span style={{fontSize:12,color:'var(--text3)'}}> 업로드 중…</span>}
               </div>
