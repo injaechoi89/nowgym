@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { TRAINERS, TODAY, PT_MEMBERS_INIT, PT_DATA, HOL_RECORDS_INIT, SALARY_POLICY_INIT, PT_INSEN_POLICY_INIT, fmt, fmtM, ML, ptInsenFor, ptInsenPolicyFor, calcTrainerSalaryForMonth, addWeeks } from '../data.js'
+import { TRAINERS, TODAY, PT_MEMBERS_INIT, PT_DATA, HOL_RECORDS_INIT, SALARY_POLICY_INIT, PT_INSEN_POLICY_INIT, VAC_DATA, VACATION_QUOTA_INIT, fmt, fmtM, ML, ptInsenFor, ptInsenPolicyFor, calcTrainerSalaryForMonth, addWeeks } from '../data.js'
 import { SALES_MONTH_KEYS } from '../salesData.js'
 import { useLiveSales } from '../useLiveSales.js'
 import { useSyncedState } from '../useSyncedState.js'
@@ -23,7 +23,9 @@ export default function Home({role, myTrainer, onNavigate, onOpenTodayTask}) {
 
   const [salaryPolicies] = useSyncedState('nowgym-salary-policy', SALARY_POLICY_INIT)
   const [holRecs] = useSyncedState('nowgym-holiday-work', HOL_RECORDS_INIT)
-  const mySalary = calcTrainerSalaryForMonth(myTrainer, curKey, {salaryPolicies, holRecs, monthSales: MONTH_SALES})
+  const [vacData] = useSyncedState('nowgym-vacations', VAC_DATA)
+  const [vacQuota] = useSyncedState('nowgym-vacation-quota', VACATION_QUOTA_INIT)
+  const mySalary = calcTrainerSalaryForMonth(myTrainer, curKey, {salaryPolicies, holRecs, monthSales: MONTH_SALES, vacData, vacQuota})
 
   const [members] = useSyncedState('nowgym-pt-members', PT_MEMBERS_INIT)
   const myActiveMembers = members.filter(m => m.trainer===myTrainer && TODAY <= (m.expire ? new Date(m.expire) : addWeeks(m.start, m.product.weeks))).length

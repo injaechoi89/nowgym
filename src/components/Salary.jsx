@@ -1,6 +1,6 @@
 import {useState} from 'react'
 import {useSyncedState} from '../useSyncedState.js'
-import {TRAINERS,SALARY_POLICY_INIT,salaryPolicyFor,MT,ML,HOL_RECORDS_INIT,getTier,fmt,fmtM,sumHolidayBonus,PT_INSEN_TRAINERS,PT_INSEN_POLICY_INIT,ptInsenPolicyFor,ptInsenGroupTotal,ptInsenFor,getQInsen,getYInsen,calcWithholding,WITHHOLDING_TRAINERS} from '../data.js'
+import {TRAINERS,SALARY_POLICY_INIT,salaryPolicyFor,MT,ML,HOL_RECORDS_INIT,getTier,fmt,fmtM,sumHolidayBonus,PT_INSEN_TRAINERS,PT_INSEN_POLICY_INIT,ptInsenPolicyFor,ptInsenGroupTotal,ptInsenFor,getQInsen,getYInsen,calcWithholding,WITHHOLDING_TRAINERS,VAC_DATA,VACATION_QUOTA_INIT,VAC_CASHOUT_RATE,remainingVacationDays,vacationCashOut} from '../data.js'
 import {useLiveSales} from '../useLiveSales.js'
 
 export default function Salary({role, myTrainer}) {
@@ -8,6 +8,8 @@ export default function Salary({role, myTrainer}) {
   const visibleTrainers = isOwner ? TRAINERS : TRAINERS.filter(t=>t.name===myTrainer)
   const [holRecs] = useSyncedState('nowgym-holiday-work', HOL_RECORDS_INIT)
   const [salaryPolicies] = useSyncedState('nowgym-salary-policy', SALARY_POLICY_INIT)
+  const [vacData] = useSyncedState('nowgym-vacations', VAC_DATA)
+  const [vacQuota] = useSyncedState('nowgym-vacation-quota', VACATION_QUOTA_INIT)
   const [confirms, setConfirms] = useSyncedState('nowgym-salary-confirm', {})
   const {monthSales:MONTH_SALES, monthKeys:SALES_MONTH_KEYS} = useLiveSales()
   const [idx, setIdx] = useState(SALES_MONTH_KEYS.length-1)
@@ -22,6 +24,7 @@ export default function Salary({role, myTrainer}) {
   const qEnds=[3,6,9,12]; const hasQ=qEnds.includes(month)&&qInfo.insen>0
   const yInfo = getYInsen(key,MONTH_SALES)
   const hasY = month===12&&yInfo.insen>0
+  const hasVacCash = month===12
   const ptPolicy = ptInsenPolicyFor(key, PT_INSEN_POLICY_INIT)
   const ptGroupTotal = ptPolicy.type==='group' ? ptInsenGroupTotal(d.trainer, ptPolicy) : 0
   const ptGroupEligible = ptPolicy.type==='group' && ptGroupTotal >= ptPolicy.threshold
@@ -46,10 +49,12 @@ export default function Salary({role, myTrainer}) {
     const hol=sumHolidayBonus(holRecs, tr.name, +year, month)
     const qI=qInfo.insen
     const yI=yInfo.insen
-    const total=fixed+mi+ptInsen+hol+qI+yI
+    const vacDays=remainingVacationDays(tr.name, vacData, vacQuota)
+    const vacCash=hasVacCash?vacationCashOut(tr.name, vacData, vacQuota):0
+    const total=fixed+mi+ptInsen+hol+qI+yI+vacCash
     const wh=calcWithholding(tr.name,total)
     const viewTotal=payView==='net'?wh.net:total
-    return {tr, base, taskInsen, ptAmt, ptEligible, ptInsen, ptTier, hol, qI, yI, total, wh, viewTotal}
+    return {tr, base, taskInsen, ptAmt, ptEligible, ptInsen, ptTier, hol, qI, yI, vacDays, vacCash, total, wh, viewTotal}
   }
   const trainerCalcs = visibleTrainers.map(calcTrainer)
   const excInjaeTotal = trainerCalcs.filter(c=>c.tr.name!=='인재').reduce((a,c)=>a+c.viewTotal,0)
@@ -64,7 +69,8 @@ export default function Salary({role, myTrainer}) {
     const taskInsen = pol.taskInsen[name] ?? 400000
     const ptInsen = ptInsenFor(name, md.trainer, ptInsenPolicyFor(mk, PT_INSEN_POLICY_INIT))
     const hol = sumHolidayBonus(holRecs, name, +my, mm)
-    const total = base + taskInsen + miM + ptInsen + hol + qIM + yIM
+    const vacCashM = mm===12 ? vacationCashOut(name, vacData, vacQuota) : 0
+    const total = base + taskInsen + miM + ptInsen + hol + qIM + yIM + vacCashM
     return payView==='net' ? calcWithholding(name,total).net : total
   }
   const calcExcInjaeTotalForMonth = mk => PT_INSEN_TRAINERS.reduce((sum, name) => sum + calcTotalForMonth(name, mk), 0)
@@ -145,7 +151,7 @@ export default function Salary({role, myTrainer}) {
         </div>
       )}
       <div className="grid-2">
-        {trainerCalcs.map(({tr, base, taskInsen, ptAmt, ptEligible, ptInsen, ptTier, hol, qI, yI, total, wh, viewTotal})=>{
+        {trainerCalcs.map(({tr, base, taskInsen, ptAmt, ptEligible, ptInsen, ptTier, hol, qI, yI, vacDays, vacCash, total, wh, viewTotal})=>{
           const withheld = WITHHOLDING_TRAINERS.includes(tr.name)
           return (
             <div key={tr.name} className="card" style={{padding:0,overflow:'hidden'}}>
@@ -195,6 +201,10 @@ export default function Salary({role, myTrainer}) {
                 <div className="rrow">
                   <span className="rl">연 인센 <span style={{fontSize:10,background:'var(--blue-light)',color:'var(--blue-dark)',padding:'1px 6px',borderRadius:8,marginLeft:4}}>12월</span>{hasY&&<span style={{fontSize:10,color:'var(--text3)',display:'block',marginTop:2}}>{yInfo.label}</span>}</span>
                   <span className="rv" style={{color:hasY?'var(--blue)':'var(--text3)'}}>{hasY?'+'+fmt(yI):'해당없음'}</span>
+                </div>
+                <div className="rrow">
+                  <span className="rl">미사용 휴가 현금 <span style={{fontSize:10,background:'var(--blue-light)',color:'var(--blue-dark)',padding:'1px 6px',borderRadius:8,marginLeft:4}}>12월</span>{hasVacCash&&VAC_CASHOUT_RATE[tr.name]&&<span style={{fontSize:10,color:'var(--text3)',display:'block',marginTop:2}}>남은 {vacDays}일 × {fmt(VAC_CASHOUT_RATE[tr.name])}</span>}</span>
+                  <span className="rv" style={{color:hasVacCash&&vacCash>0?'var(--blue)':'var(--text3)'}}>{!VAC_CASHOUT_RATE[tr.name]?'대상 제외':hasVacCash?(vacCash>0?'+'+fmt(vacCash):'0원'):'해당없음'}</span>
                 </div>
                 {withheld && (
                   <>

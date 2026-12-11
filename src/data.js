@@ -103,6 +103,26 @@ export function ptInsenFor(name, trainerSales, policy){
   const hit = [...tiers].sort((a,b)=>b.min-a.min).find(t=>amt>=t.min)
   return hit ? Math.round(amt*hit.rate) : 0
 }
+// 12월 급여에 포함하는 "미사용 휴가 현금 지급" 1일당 단가. 인재는 대상이 아닙니다
+// (PT 인센티브·원천징수 등 다른 항목들과 동일하게 제외).
+export const VAC_CASHOUT_RATE = {정우:80000, 준혁:40000, 건호:40000}
+
+// 트레이너의 남은(미사용) 휴가 일수. Schedule.jsx 화면의 "남음" 배지와 같은 정의입니다 —
+// 연간 휴가 일수(quota)에서 이미 기록된 휴가(날짜를 잡아둔 것 + 관리시스템 사용 전 사용 기록)
+// 전체를 뺀 값. 참고: 휴가는 연도별로 따로 관리되지 않고 누적 기록이라, 이 값은 "지금 이 순간
+// 기준 남은 일수"이며 과거 특정 시점(예: 작년 12월 말)의 스냅샷이 아닙니다.
+export function remainingVacationDays(name, vacData, vacQuota) {
+  const quota = vacQuota[name] ?? 12
+  const used = (vacData[name] || []).length
+  return Math.max(0, quota - used)
+}
+
+export function vacationCashOut(name, vacData, vacQuota) {
+  const rate = VAC_CASHOUT_RATE[name]
+  if (!rate) return 0
+  return remainingVacationDays(name, vacData, vacQuota) * rate
+}
+
 // 급여 원천징수: 정우·준혁·건호는 사업소득(3.3%) 방식으로 지급해서, 실제 통장에 들어가는 금액은
 // 세전 총액에서 사업소득세 3%·지방소득세 0.3%를 뗀 금액입니다. (인재는 해당 없음)
 export const WITHHOLDING_TRAINERS = ['정우','준혁','건호']
@@ -188,8 +208,9 @@ export function getYInsen(key,sales){
   return{insen,label:`${year}년 (총 ${ySum.toLocaleString()}만원)`}
 }
 
-// 트레이너 한 명의 특정 달 최종 급여(기본급+과업인센+센터매출인센+PT인센+휴일근무+분기인센+연간인센) 합계.
-export function calcTrainerSalaryForMonth(name, key, {salaryPolicies, holRecs, monthSales}) {
+// 트레이너 한 명의 특정 달 최종 급여(기본급+과업인센+센터매출인센+PT인센+휴일근무+분기인센+연간인센+[12월]미사용휴가현금) 합계.
+// vacData/vacQuota를 안 넘기면(옛 호출부 호환) 미사용 휴가 현금은 0으로 계산됩니다.
+export function calcTrainerSalaryForMonth(name, key, {salaryPolicies, holRecs, monthSales, vacData, vacQuota}) {
   const d = monthSales[key]
   const [year, monthStr] = key.split('-'); const month = +monthStr
   const policy = salaryPolicyFor(key, salaryPolicies)
@@ -200,5 +221,6 @@ export function calcTrainerSalaryForMonth(name, key, {salaryPolicies, holRecs, m
   const hol = sumHolidayBonus(holRecs, name, +year, month)
   const qI = getQInsen(key, monthSales).insen
   const yI = getYInsen(key, monthSales).insen
-  return base+taskInsen+mi+ptInsen+hol+qI+yI
+  const vacCash = (month===12 && vacData && vacQuota) ? vacationCashOut(name, vacData, vacQuota) : 0
+  return base+taskInsen+mi+ptInsen+hol+qI+yI+vacCash
 }
