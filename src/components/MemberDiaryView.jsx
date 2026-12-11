@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { useSyncedState } from '../useSyncedState.js'
 import { PT_MEMBERS_INIT, EXERCISES_INIT, WORKOUT_LOGS_STORE_KEY, WORKOUT_LOGS_INIT, WD, fmtDate } from '../data.js'
+import ExerciseVolumeModal from './ExerciseVolumeModal.jsx'
 
 const exVolume = ex => ex.sets.reduce((a,s)=>a+(parseFloat(s.w)||0)*(parseFloat(s.r)||0),0)
 
@@ -10,6 +11,7 @@ export default function MemberDiaryView({ token }) {
   const [exercises] = useSyncedState('nowgym-exercises', EXERCISES_INIT)
   const [logs] = useSyncedState(WORKOUT_LOGS_STORE_KEY, WORKOUT_LOGS_INIT)
   const [exInfo, setExInfo] = useState(null)
+  const [volEx, setVolEx] = useState(null)
   const member = members.find(m => m.token === token)
 
   if (!member) {
@@ -51,7 +53,7 @@ export default function MemberDiaryView({ token }) {
               return (
                 <div key={i} style={{marginBottom:8,paddingBottom:8,borderBottom:i<l.exs.length-1?'0.5px solid var(--border)':'none'}}>
                   <div style={{display:'flex',justifyContent:'space-between',fontSize:13,fontWeight:500}}>
-                    <span>{e.name}{hasInfo&&<button style={{background:'transparent',border:'none',color:'var(--text3)',cursor:'pointer',fontSize:13,padding:'0 0 0 4px'}} onClick={()=>setExInfo(info)}>ⓘ</button>}</span>
+                    <span>{e.name}{hasInfo&&<button style={{background:'transparent',border:'none',color:'var(--text3)',cursor:'pointer',fontSize:13,padding:'0 0 0 4px'}} onClick={()=>setExInfo(info)}>ⓘ</button>}<button title={`${e.name} 볼륨 추이 보기`} style={{background:'transparent',border:'none',color:'var(--text3)',cursor:'pointer',fontSize:13,padding:'0 0 0 4px'}} onClick={()=>setVolEx(e.name)}>📈</button></span>
                     <span style={{color:'var(--text3)',fontSize:11}}>VOL {Math.round(exVolume(e)).toLocaleString()}kg</span>
                   </div>
                   <div style={{fontSize:12,color:'var(--text2)',marginTop:2}}>
@@ -76,6 +78,7 @@ export default function MemberDiaryView({ token }) {
           </div>
         </div>
       )}
+      {volEx&&<ExerciseVolumeModal exerciseName={volEx} logs={myLogs} onClose={()=>setVolEx(null)}/>}
     </div>
   )
 }

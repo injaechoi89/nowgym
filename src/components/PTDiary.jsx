@@ -2,6 +2,7 @@ import {useState, useEffect, useRef, useMemo} from 'react'
 import {useSyncedState} from '../useSyncedState.js'
 import {TODAY,TRAINERS,EXERCISES_INIT,PT_MEMBERS_INIT,PT_DATA,ML,WD,fmtDate,fmtDateShort,WORKOUT_LOGS_STORE_KEY,WORKOUT_LOGS_INIT,genToken} from '../data.js'
 import {shareKakaoText} from '../kakaoShare.js'
+import ExerciseVolumeModal from './ExerciseVolumeModal.jsx'
 const exVolume = ex => ex.sets.reduce((a,s)=>a+(parseFloat(s.w)||0)*(parseFloat(s.r)||0),0)
 const dateKeyOf = (y,m0,d) => `${y}-${m0+1}-${d}`
 const dateKeyOfDate = d => dateKeyOf(d.getFullYear(),d.getMonth(),d.getDate())
@@ -254,6 +255,7 @@ export default function PTDiary({role, myTrainer, diaryJump, onDiaryJumpHandled}
   const [wMedia, setWMedia] = useState([])
   const [exModal, setExModal] = useState(false)
   const [exInfo, setExInfo] = useState(null)
+  const [volEx, setVolEx] = useState(null)
   const [kkModal, setKkModal] = useState(null)
   const [search, setSearch] = useState('')
   const myMembers = members.filter(m=>m.trainer===effectiveTrainer)
@@ -540,6 +542,7 @@ export default function PTDiary({role, myTrainer, diaryJump, onDiaryJumpHandled}
                 <div style={{display:'flex',alignItems:'baseline',gap:6,marginBottom:8}}>
                   <span style={{fontSize:14,fontWeight:500}}>🏋️ {e.name}</span>
                   {(()=>{const info=exercises.find(ex=>ex.name===e.name); return info&&(info.desc||info.videoUrl||info.imageUrl)&&<button style={{background:'transparent',border:'none',color:'var(--text3)',cursor:'pointer',fontSize:13,padding:0}} onClick={()=>setExInfo(info)}>ⓘ</button>})()}
+                  <button title={`${e.name} 볼륨 추이 보기`} style={{background:'transparent',border:'none',color:'var(--text3)',cursor:'pointer',fontSize:13,padding:0}} onClick={()=>setVolEx(e.name)}>📈</button>
                   <span style={{fontSize:11,color:'var(--text3)'}}>VOL {Math.round(exVolume(e)).toLocaleString()}kg</span>
                 </div>
                 <div style={{overflowX:'auto'}}>
@@ -682,6 +685,7 @@ export default function PTDiary({role, myTrainer, diaryJump, onDiaryJumpHandled}
           </div>
         </div>
       )}
+      {volEx&&<ExerciseVolumeModal exerciseName={volEx} logs={memberLogs} onClose={()=>setVolEx(null)}/>}
     </div>
   )
 }
