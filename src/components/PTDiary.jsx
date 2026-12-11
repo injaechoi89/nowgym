@@ -3,6 +3,7 @@ import {useSyncedState} from '../useSyncedState.js'
 import {TODAY,TRAINERS,EXERCISES_INIT,PT_MEMBERS_INIT,PT_DATA,ML,WD,fmtDate,fmtDateShort,WORKOUT_LOGS_STORE_KEY,WORKOUT_LOGS_INIT,genToken} from '../data.js'
 import {shareKakaoText} from '../kakaoShare.js'
 import ExerciseVolumeModal from './ExerciseVolumeModal.jsx'
+import SingleSeriesLineChart from './SingleSeriesLineChart.jsx'
 const exVolume = ex => ex.sets.reduce((a,s)=>a+(parseFloat(s.w)||0)*(parseFloat(s.r)||0),0)
 const dateKeyOf = (y,m0,d) => `${y}-${m0+1}-${d}`
 const dateKeyOfDate = d => dateKeyOf(d.getFullYear(),d.getMonth(),d.getDate())
@@ -28,38 +29,17 @@ function ExMemoInput({value, onCommit}) {
   )
 }
 
-// 카테고리(계열) 색 8가지 — 인접한 두 색끼리 색각이상 환경에서도 구분되도록 순서가 고정된
-// 팔레트입니다. 임의로 순서를 바꾸거나 9번째 색을 추가하지 말고, 9개 이상이면 상위 8개만 보여주세요.
-const VOLUME_PALETTE = ['#2a78d6','#eb6834','#1baf7a','#eda100','#e87ba4','#008300','#4a3aa7','#e34948']
-
-function niceStep(roughStep) {
-  if (roughStep <= 0) return 1
-  const exp = Math.floor(Math.log10(roughStep))
-  const base = Math.pow(10, exp)
-  const n = roughStep / base
-  const niceN = n <= 1 ? 1 : n <= 2 ? 2 : n <= 5 ? 5 : 10
-  return niceN * base
-}
-function buildYTicks(maxVal) {
-  if (maxVal <= 0) return [0, 10]
-  const step = niceStep(maxVal / 4)
-  const ticks = [0]
-  while (ticks[ticks.length - 1] < maxVal - step * 0.001) ticks.push(ticks[ticks.length - 1] + step)
-  return ticks
-}
-
-// 회원의 운동 기록(memberLogs)을 "운동 부위 → 그 부위 운동 종목" 2단계로 묶어서 날짜에 따른
-// 볼륨(무게×횟수 합) 추이를 보여주는 꺾은선 그래프입니다. 예전에는 부위 전체를 하나로 합산해서
-// 보여줬는데, 그날 그 부위에 무게 있는 종목이 하나도 없으면(맨몸 운동만 한 날) 합계가 0이 되어
-// 실제로는 퇴보한 게 아닌데도 그래프가 뚝 떨어지는 것처럼 보이는 문제가 있었습니다. 이제는 항상
-// 종목 하나하나의 선으로만 그려서 그 문제가 생기지 않고, 부위 탭은 종목을 쉽게 찾기 위한 분류일
-// 뿐입니다. 세션 간격이 들쭉날쭉해서 모든 종목이 같은 날짜를 공유하지 않으므로, 전체를 가로지르는
-// 크로스헤어 대신 점마다 개별 호버를 씁니다.
+// 회원의 운동 기록(logs)을 "운동 부위 탭 → (그 부위 총 볼륨 | 종목별 드롭다운)" 구조로 보여주는
+// 볼륨 추이 그래프입니다. 부위 탭은 실제 기록이 있는 부위만 뜨고, 그 안에서 "총 볼륨"은 그 부위의
+// 모든 종목을 날짜별로 합산한 한 줄짜리 선, "종목별"은 드롭다운으로 고른 종목 하나만의 선을
+// 보여줍니다. 총 볼륨 뷰는 여러 종목을 뒤섞어 "이 운동이 퇴보했나?"처럼 보여주려는 게 아니라
+// 그 부위에 들인 총 노력 자체를 보는 별도의 지표라서, 무게 없는 날이 있어도 있는 그대로의 합계를
+// 보여줍니다(의도적으로 0을 건너뛰지 않음) — 대신 종목별 뷰에서 개별 종목의 성장은 가려지지
+// 않습니다.
 function VolumeTrendChart({logs, exercises}) {
   const [activeCategory, setActiveCategory] = useState(null)
-  const [selectedKeys, setSelectedKeys] = useState(null)
-  const [hover, setHover] = useState(null)
-  const [showTable, setShowTable] = useState(false)
+  const [subMode, setSubMode] = useState('total') // 'total' | 'exercise'
+  const [selectedExerciseKey, setSelectedExerciseKey] = useState(null)
 
   const categoryOf = useMemo(() => {
     const m = {}
@@ -84,12 +64,8 @@ function VolumeTrendChart({logs, exercises}) {
       })
     })
     return Object.entries(byCat).map(([cat,exMap]) => {
-      const exList = Object.values(exMap)
-        .map(e => ({...e, total: e.points.reduce((a,p)=>a+p.volume,0)}))
-        .sort((a,b)=>b.total-a.total)
-        .slice(0,8)
-        .map((e,i)=>({...e, color: VOLUME_PALETTE[i]}))
-      return {key:cat, exercises:exList, total: exList.reduce((a,e)=>a+e.total,0)}
+      const exerciseList = Object.values(exMap).map(e => ({...e, total: e.points.reduce((a,p)=>a+p.volume,0)})).sort((a,b)=>b.total-a.total)
+      return {key:cat, exercises:exerciseList, total: exerciseList.reduce((a,e)=>a+e.total,0)}
     }).sort((a,b)=>b.total-a.total)
   }, [logs, categoryOf])
 
@@ -97,39 +73,25 @@ function VolumeTrendChart({logs, exercises}) {
   const effectiveActiveCategory = (activeCategory && categoriesPresent.some(c=>c.key===activeCategory))
     ? activeCategory : categoriesPresent[0]?.key
   const activeCat = categoriesPresent.find(c=>c.key===effectiveActiveCategory)
-  const defaultKeysForActive = activeCat ? activeCat.exercises.slice(0,5).map(e=>e.key) : []
-  const effectiveSelectedKeys = selectedKeys ?? new Set(defaultKeysForActive)
 
-  const selectCategory = catKey => { setActiveCategory(catKey); setSelectedKeys(null) }
-  const toggleKey = key => setSelectedKeys(prev => {
-    const base = prev ?? new Set(defaultKeysForActive)
-    const next = new Set(base)
-    if (next.has(key)) next.delete(key)
-    else { if (next.size>=8) return base; next.add(key) }
-    return next
-  })
+  const defaultExerciseKey = activeCat?.exercises[0]?.key ?? null
+  const effectiveExerciseKey = (selectedExerciseKey && activeCat?.exercises.some(e=>e.key===selectedExerciseKey))
+    ? selectedExerciseKey : defaultExerciseKey
+  const selectedExercise = activeCat?.exercises.find(e=>e.key===effectiveExerciseKey)
 
-  const seriesAll = activeCat ? activeCat.exercises : []
-  const selected = seriesAll.filter(s=>effectiveSelectedKeys.has(s.key))
+  const selectCategory = catKey => { setActiveCategory(catKey); setSelectedExerciseKey(null) }
+
+  // 그 부위에 속한 모든 종목의 볼륨을 날짜별로 합산한 "총 볼륨" 선.
+  const categoryTotalPoints = useMemo(() => {
+    if (!activeCat) return []
+    const byDate = {}
+    activeCat.exercises.forEach(ex => ex.points.forEach(p => {
+      const t = p.date.getTime(); byDate[t] = (byDate[t]||0) + p.volume
+    }))
+    return Object.entries(byDate).map(([t,volume])=>({date:new Date(+t), volume})).sort((a,b)=>a.date-b.date)
+  }, [activeCat])
 
   if (!logs.length) return null
-
-  const allPts = selected.flatMap(s=>s.points)
-  const xMin = allPts.length ? Math.min(...allPts.map(p=>p.date.getTime())) : Date.now()
-  const xMax = allPts.length ? Math.max(...allPts.map(p=>p.date.getTime())) : Date.now()+86400000
-  const xSpan = (xMax-xMin) || 86400000
-  const maxVol = Math.max(0, ...allPts.map(p=>p.volume))
-  const yTicks = buildYTicks(maxVol)
-  const yMax = yTicks[yTicks.length-1] || 10
-
-  const W=600, H=200, padL=48, padR=12, padT=10, padB=26
-  const innerW = W-padL-padR, innerH = H-padT-padB
-  const px = t => padL + (t-xMin)/xSpan*innerW
-  const py = v => padT + innerH - (v/yMax)*innerH
-
-  const distinctDates = [...new Set(allPts.map(p=>p.date.getTime()))].sort((a,b)=>a-b)
-  const xTickTimes = distinctDates.length<=6 ? distinctDates : [0,0.25,0.5,0.75,1].map(f=>distinctDates[Math.round(f*(distinctDates.length-1))])
-  const fmtShort = t => { const d=new Date(t); return `${d.getMonth()+1}/${d.getDate()}` }
 
   return (
     <div className="card" style={{marginTop:12}}>
@@ -142,92 +104,20 @@ function VolumeTrendChart({logs, exercises}) {
             {categoriesPresent.map(cat=>(
               <button key={cat.key} className={`btn ${cat.key===effectiveActiveCategory?'btn-g':'btn-outline'}`} style={{padding:'6px 12px',fontSize:12}} onClick={()=>selectCategory(cat.key)}>{cat.key}</button>
             ))}
-            <button className="btn btn-outline" style={{padding:'6px 12px',fontSize:11,marginLeft:'auto'}} onClick={()=>setShowTable(s=>!s)}>{showTable?'📈 그래프로 보기':'📋 표로 보기'}</button>
           </div>
-          <div style={{display:'flex',flexWrap:'wrap',gap:6,marginBottom:10}}>
-            {seriesAll.map(s=>{
-              const active = effectiveSelectedKeys.has(s.key)
-              const disabledAdd = !active && effectiveSelectedKeys.size>=8
-              return (
-                <button key={s.key} disabled={disabledAdd} onClick={()=>toggleKey(s.key)}
-                  style={{display:'flex',alignItems:'center',gap:5,padding:'4px 9px',borderRadius:20,border:'1px solid '+(active?s.color:'var(--border)'),background:active?s.color+'1a':'transparent',opacity:disabledAdd?0.4:1,cursor:disabledAdd?'default':'pointer',fontSize:11,color:'var(--text2)'}}>
-                  <span style={{width:8,height:8,borderRadius:'50%',background:s.color,flexShrink:0}}></span>
-                  {s.label}
-                  <span style={{color:'var(--text3)'}}>{Math.round(s.total).toLocaleString()}kg</span>
-                </button>
-              )
-            })}
+          <div style={{display:'flex',gap:6,marginBottom:10,alignItems:'center',flexWrap:'wrap'}}>
+            <button className={`btn ${subMode==='total'?'btn-g':'btn-outline'}`} style={{padding:'5px 10px',fontSize:11}} onClick={()=>setSubMode('total')}>총 볼륨</button>
+            <button className={`btn ${subMode==='exercise'?'btn-g':'btn-outline'}`} style={{padding:'5px 10px',fontSize:11}} onClick={()=>setSubMode('exercise')}>종목별</button>
+            {subMode==='exercise' && activeCat && (
+              <select value={effectiveExerciseKey||''} onChange={e=>setSelectedExerciseKey(e.target.value)} style={{marginLeft:4,fontSize:12,padding:'5px 8px',borderRadius:'var(--radius)',border:'0.5px solid var(--border)',background:'var(--surface1)'}}>
+                {activeCat.exercises.map(e=><option key={e.key} value={e.key}>{e.label} · {Math.round(e.total).toLocaleString()}kg</option>)}
+              </select>
+            )}
           </div>
-          {showTable ? (
-            <div style={{overflowX:'auto',maxHeight:280,overflowY:'auto'}}>
-              <table style={{width:'100%',borderCollapse:'collapse',fontSize:12,minWidth:360}}>
-                <thead>
-                  <tr style={{borderBottom:'1px solid var(--border-strong)'}}>
-                    <th style={{textAlign:'left',padding:'6px 8px',color:'var(--text3)',fontWeight:500,fontSize:11}}>날짜</th>
-                    {selected.map(s=><th key={s.key} style={{textAlign:'right',padding:'6px 8px',color:'var(--text3)',fontWeight:500,fontSize:11,whiteSpace:'nowrap'}}>{s.label}</th>)}
-                  </tr>
-                </thead>
-                <tbody>
-                  {distinctDates.map(t=>(
-                    <tr key={t} style={{borderBottom:'0.5px solid var(--border)'}}>
-                      <td style={{padding:'6px 8px',color:'var(--text2)'}}>{fmtShort(t)}</td>
-                      {selected.map(s=>{
-                        const p = s.points.find(p=>p.date.getTime()===t)
-                        return <td key={s.key} style={{padding:'6px 8px',textAlign:'right',color:p?'var(--text)':'var(--border-strong)'}}>{p?Math.round(p.volume).toLocaleString():'–'}</td>
-                      })}
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          ) : selected.length===0 ? (
-            <div style={{textAlign:'center',padding:'1.5rem',color:'var(--text3)',fontSize:12}}>위에서 볼 종목/부위를 선택해주세요.</div>
+          {subMode==='total' ? (
+            <SingleSeriesLineChart points={categoryTotalPoints} emptyText="표시할 기록이 없어요."/>
           ) : (
-            <svg width="100%" height={H} viewBox={`0 0 ${W} ${H}`} style={{overflow:'visible'}}>
-              {yTicks.map(t=>(
-                <g key={t}>
-                  <line x1={padL} x2={W-padR} y1={py(t)} y2={py(t)} stroke="var(--border)" strokeWidth={1}/>
-                  <text x={padL-6} y={py(t)+3} textAnchor="end" fontSize={9} fill="var(--text3)">{t.toLocaleString()}</text>
-                </g>
-              ))}
-              <line x1={padL} x2={W-padR} y1={padT+innerH} y2={padT+innerH} stroke="var(--border-strong)" strokeWidth={1}/>
-              {xTickTimes.map(t=>(
-                <text key={t} x={px(t)} y={H-8} textAnchor="middle" fontSize={9} fill="var(--text3)">{fmtShort(t)}</text>
-              ))}
-              {selected.map(s=>{
-                const pts = s.points.slice().sort((a,b)=>a.date-b.date)
-                const d = pts.map((p,i)=>`${i===0?'M':'L'}${px(p.date.getTime())},${py(p.volume)}`).join(' ')
-                return (
-                  <g key={s.key}>
-                    <path d={d} fill="none" stroke={s.color} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"/>
-                    {pts.map((p,i)=>(
-                      <g key={i}
-                        onMouseEnter={()=>setHover({x:px(p.date.getTime()),y:py(p.volume),label:s.label,color:s.color,date:p.date,volume:p.volume})}
-                        onMouseLeave={()=>setHover(h=>h&&h.label===s.label&&h.date===p.date?null:h)}
-                        style={{cursor:'pointer'}}>
-                        <circle cx={px(p.date.getTime())} cy={py(p.volume)} r={4} fill={s.color} stroke="var(--surface)" strokeWidth={2}/>
-                        <circle cx={px(p.date.getTime())} cy={py(p.volume)} r={12} fill="transparent"/>
-                      </g>
-                    ))}
-                  </g>
-                )
-              })}
-              {hover && (()=>{
-                const text1 = hover.label
-                const text2 = `${hover.date.getMonth()+1}/${hover.date.getDate()} · ${Math.round(hover.volume).toLocaleString()}kg`
-                const boxW = Math.max(text1.length, text2.length)*5.6+16
-                const boxH = 34
-                let bx = hover.x-boxW/2; bx = Math.max(padL, Math.min(W-padR-boxW, bx))
-                let by = hover.y-boxH-10; if (by<0) by = hover.y+10
-                return (
-                  <g pointerEvents="none">
-                    <rect x={bx} y={by} width={boxW} height={boxH} rx={6} fill="var(--surface)" stroke="var(--border-strong)" strokeWidth={1}/>
-                    <text x={bx+8} y={by+14} fontSize={10} fill="var(--text2)">{text1}</text>
-                    <text x={bx+8} y={by+27} fontSize={11} fontWeight={600} fill="var(--text)">{text2}</text>
-                  </g>
-                )
-              })()}
-            </svg>
+            <SingleSeriesLineChart points={selectedExercise?.points||[]} emptyText="종목을 선택해주세요."/>
           )}
         </>
       )}
