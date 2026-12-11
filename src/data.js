@@ -107,20 +107,28 @@ export function ptInsenFor(name, trainerSales, policy){
 // (PT 인센티브·원천징수 등 다른 항목들과 동일하게 제외).
 export const VAC_CASHOUT_RATE = {정우:80000, 준혁:40000, 건호:40000}
 
-// 트레이너의 남은(미사용) 휴가 일수. Schedule.jsx 화면의 "남음" 배지와 같은 정의입니다 —
-// 연간 휴가 일수(quota)에서 이미 기록된 휴가(날짜를 잡아둔 것 + 관리시스템 사용 전 사용 기록)
-// 전체를 뺀 값. 참고: 휴가는 연도별로 따로 관리되지 않고 누적 기록이라, 이 값은 "지금 이 순간
-// 기준 남은 일수"이며 과거 특정 시점(예: 작년 12월 말)의 스냅샷이 아닙니다.
-export function remainingVacationDays(name, vacData, vacQuota) {
-  const quota = vacQuota[name] ?? 12
-  const used = (vacData[name] || []).length
-  return Math.max(0, quota - used)
+// 휴가는 매년 1월에 연간 한도(quota)만큼 새로 생기고, 그해 안에 쓴 날짜만 그해 사용량으로
+// 집계됩니다. "관리시스템 사용 전 휴가 사용"(note: 접두사) 기록은 특정 날짜가 없지만, 시스템을
+// 도입한 2026년에 그해 몫에서 미리 쓴 걸로 기록해둔 것이라 2026년에만 집계됩니다.
+export const VAC_LEGACY_NOTE_YEAR = 2026
+
+// 특정 연도에 해당 트레이너가 쓴(또는 쓰기로 잡아둔) 휴가 기록만 추려냅니다.
+export function vacationEntriesInYear(name, year, vacData) {
+  const vacs = vacData[name] || []
+  return vacs.filter(k => isVacNote(k) ? year === VAC_LEGACY_NOTE_YEAR : +k.split('-')[0] === year)
 }
 
-export function vacationCashOut(name, vacData, vacQuota) {
+// 트레이너의 특정 연도 남은(미사용) 휴가 일수. Schedule.jsx 화면의 "남음" 배지와 같은 정의를
+// 연도별로 적용한 것입니다 — 그해 한도(quota)에서 그해에 기록된 휴가 전체를 뺀 값.
+export function remainingVacationDays(name, year, vacData, vacQuota) {
+  const quota = vacQuota[name] ?? 12
+  return Math.max(0, quota - vacationEntriesInYear(name, year, vacData).length)
+}
+
+export function vacationCashOut(name, year, vacData, vacQuota) {
   const rate = VAC_CASHOUT_RATE[name]
   if (!rate) return 0
-  return remainingVacationDays(name, vacData, vacQuota) * rate
+  return remainingVacationDays(name, year, vacData, vacQuota) * rate
 }
 
 // 급여 원천징수: 정우·준혁·건호는 사업소득(3.3%) 방식으로 지급해서, 실제 통장에 들어가는 금액은
@@ -221,6 +229,6 @@ export function calcTrainerSalaryForMonth(name, key, {salaryPolicies, holRecs, m
   const hol = sumHolidayBonus(holRecs, name, +year, month)
   const qI = getQInsen(key, monthSales).insen
   const yI = getYInsen(key, monthSales).insen
-  const vacCash = (month===12 && vacData && vacQuota) ? vacationCashOut(name, vacData, vacQuota) : 0
+  const vacCash = (month===12 && vacData && vacQuota) ? vacationCashOut(name, +year, vacData, vacQuota) : 0
   return base+taskInsen+mi+ptInsen+hol+qI+yI+vacCash
 }

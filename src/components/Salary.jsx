@@ -49,8 +49,8 @@ export default function Salary({role, myTrainer}) {
     const hol=sumHolidayBonus(holRecs, tr.name, +year, month)
     const qI=qInfo.insen
     const yI=yInfo.insen
-    const vacDays=remainingVacationDays(tr.name, vacData, vacQuota)
-    const vacCash=hasVacCash?vacationCashOut(tr.name, vacData, vacQuota):0
+    const vacDays=remainingVacationDays(tr.name, +year, vacData, vacQuota)
+    const vacCash=hasVacCash?vacationCashOut(tr.name, +year, vacData, vacQuota):0
     const total=fixed+mi+ptInsen+hol+qI+yI+vacCash
     const wh=calcWithholding(tr.name,total)
     const viewTotal=payView==='net'?wh.net:total
@@ -69,7 +69,7 @@ export default function Salary({role, myTrainer}) {
     const taskInsen = pol.taskInsen[name] ?? 400000
     const ptInsen = ptInsenFor(name, md.trainer, ptInsenPolicyFor(mk, PT_INSEN_POLICY_INIT))
     const hol = sumHolidayBonus(holRecs, name, +my, mm)
-    const vacCashM = mm===12 ? vacationCashOut(name, vacData, vacQuota) : 0
+    const vacCashM = mm===12 ? vacationCashOut(name, +my, vacData, vacQuota) : 0
     const total = base + taskInsen + miM + ptInsen + hol + qIM + yIM + vacCashM
     return payView==='net' ? calcWithholding(name,total).net : total
   }

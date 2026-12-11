@@ -1,6 +1,6 @@
 import {useState} from 'react'
 import {useSyncedState} from '../useSyncedState.js'
-import {TODAY,ML,WD,TRAINERS,VAC_DATA,VAC_LEGACY_NOTE,isVacNote,HOL_RECORDS_INIT,VACATION_QUOTA_INIT,fmt,fmtDate,isPast} from '../data.js'
+import {TODAY,ML,WD,TRAINERS,VAC_DATA,VAC_LEGACY_NOTE,isVacNote,vacationEntriesInYear,HOL_RECORDS_INIT,VACATION_QUOTA_INIT,fmt,fmtDate,isPast} from '../data.js'
 import {HOL_TYPES,HOL_TYPE_COLOR,holidayBonusAmount,recordBonusAmount,holidayLabel} from '../holSettings.js'
 const holAmt = holidayBonusAmount
 const holLbl = holidayLabel
@@ -23,10 +23,11 @@ export default function Schedule({role, myTrainer}) {
   const [holSelAmt, setHolSelAmt] = useState(0)
   const amtForType = (t, rec) => t==='normal' ? 0 : (rec && rec.type===t ? recordBonusAmount(rec) : holAmt(t))
   const changeMonth = d=>{let m=month+d,y=year;if(m>11){m=0;y++}if(m<0){m=11;y--}setMonth(m);setYear(y)}
-  const vacs = vacData[effectiveTrainer]||[]
   const quota = vacQuota[effectiveTrainer] ?? 12
-  const dateVacs = vacs.filter(k=>!isVacNote(k))
-  const noteVacs = vacs.filter(isVacNote)
+  // 휴가는 매년 1월에 quota만큼 새로 생기므로, 사용량 집계는 항상 지금 보고 있는 연도(year) 기준입니다.
+  const entriesThisYear = vacationEntriesInYear(effectiveTrainer, year, vacData)
+  const dateVacs = entriesThisYear.filter(k=>!isVacNote(k))
+  const noteVacs = entriesThisYear.filter(isVacNote)
   const used = noteVacs.length + dateVacs.filter(k=>{const p=k.split('-');return isPast(new Date(+p[0],+p[1]-1,+p[2]))}).length
   const upcoming = dateVacs.filter(k=>{const p=k.split('-');return !isPast(new Date(+p[0],+p[1]-1,+p[2]))}).length
   const remain = quota-used-upcoming
@@ -54,6 +55,7 @@ export default function Schedule({role, myTrainer}) {
               {TRAINERS.map(t=><div key={t.name} style={{display:'flex',alignItems:'center',gap:4,fontSize:11,color:'var(--text3)'}}><div style={{width:8,height:8,borderRadius:'50%',background:TRAINER_DOT_COLOR[t.name]}}></div>{t.name}</div>)}
             </div>
             <div className="card" style={{marginBottom:12}}>
+              <div style={{fontSize:11,color:'var(--text3)',marginBottom:4}}>{year}년 휴가 ({year}년 1월에 {quota}일 새로 생김)</div>
               <div style={{display:'flex',justifyContent:'space-between',alignItems:'flex-end',marginBottom:8}}>
                 <div style={{display:'flex',alignItems:'baseline',gap:4}}><span style={{fontSize:32,fontWeight:500}}>{used}</span><span style={{fontSize:13,color:'var(--text3)'}}>/ {quota}일 사용</span></div>
                 <span className="badge badge-g">{remain}일 남음</span>
