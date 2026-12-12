@@ -153,9 +153,15 @@ export default function PT({role, myTrainer, onOpenDiary}) {
     }
     const memberName = form.m.trim()
     const mem = members.find(x=>x.name===memberName && x.trainer===effectiveTrainer)
-    const contractId = mem ? contractIdForType(mem, form.type) : null
     const existing = lookup[modal.dateKey] && lookup[modal.dateKey][modal.hour]
     const isNewAllocation = !(existing && existing.m===memberName)
+    // 이미 잡혀있던 예약을 그대로 두고 저장만 다시 누르는 경우(종목 변경 등)에는 원래 배정된
+    // 계약을 그대로 유지합니다. 그 사이에 회원이 재등록을 했어도, 예약은 "저장을 다시 누른
+    // 시점"이 아니라 "실제로 그 예약이 잡혔던 시점"의 계약에 속해야 하기 때문입니다 — 그렇지
+    // 않으면 재등록 후 기존 예약을 한 번만 다시 열어봐도 새 계약으로 슬쩍 넘어가 버립니다.
+    const contractId = isNewAllocation
+      ? (mem ? contractIdForType(mem, form.type) : null)
+      : existing.contractId
     if (isNewAllocation) {
       const sc = computeSessionNumber(memberName, modal.dateKey, modal.hour, [], contractId)
       if (sc && sc.n > sc.total) {
