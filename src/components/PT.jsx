@@ -37,7 +37,20 @@ export default function PT({role, myTrainer, onOpenDiary}) {
     for (let i=list.length-1;i>=0;i--) if (list[i].product.type===type) return list[i]
     return null
   }
-  const contractIdForType = (mem, type) => latestContractOfType(mem, type)?.id ?? currentContractIdOf(mem)
+  // 새 예약이 그 종목(하프/일반)의 어느 계약에 속해야 하는지 고릅니다. 순차 소진 정책이라, 항상
+  // 아직 다 안 쓴(이미 배정된 예약 수가 count보다 적은) 가장 오래된 계약부터 채워야 합니다 —
+  // 무조건 "최신 계약"으로 바로 넘어가면, 이전 계약이 아직 안 끝났는데 재등록했다는 이유만으로
+  // 새 예약이 새 계약으로 건너뛰어 버립니다. extraPts는 같은 작업(지난주 복사) 중에 아직
+  // ptData에는 저장되지 않았지만 이미 배정하기로 확정된 예약들입니다.
+  const contractIdForType = (mem, type, extraPts=[]) => {
+    const contractsOfType = (mem.contracts||[]).filter(c=>c.product.type===type)
+    if (!contractsOfType.length) return currentContractIdOf(mem)
+    for (const c of contractsOfType) {
+      const usedCount = pts.concat(extraPts).filter(p=>p.m===mem.name && p.contractId===c.id).length
+      if (usedCount < (c.count ?? c.product.count)) return c.id
+    }
+    return contractsOfType[contractsOfType.length-1].id
+  }
   const allowedTypes = selectedMember ? {
     half: !!latestContractOfType(selectedMember,'half'),
     full: !!latestContractOfType(selectedMember,'full'),
@@ -203,7 +216,7 @@ export default function PT({role, myTrainer, onOpenDiary}) {
         const newDateKey = curKeys[idx]
         if (list.some(x=>x.dateKey===newDateKey && x.hour===p.hour)) return
         const mem = members.find(x=>x.name===p.m && x.trainer===effectiveTrainer)
-        const contractId = mem ? contractIdForType(mem, p.type) : null
+        const contractId = mem ? contractIdForType(mem, p.type, extraPts) : null
         const sc = computeSessionNumber(p.m, newDateKey, p.hour, extraPts, contractId)
         if (sc && sc.n > sc.total) { skippedNames.add(p.m); return }
         list.push({dateKey:newDateKey, hour:p.hour, type:p.type, m:p.m, contractId})
