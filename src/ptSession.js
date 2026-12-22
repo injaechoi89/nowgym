@@ -52,3 +52,27 @@ export function computeSessionNumber(mem, dateKey, hour, pts, extraPts = [], tar
   const pos = slots.findIndex(s => s.dateKey === dateKey && s.hour === hour) + 1
   return {n: pos, total, contractId, targetContract}
 }
+
+// 운동일지(실제로 그 세션을 진행했다는 기록)를 바탕으로 각 일지가 그 회원의 어느 계약 몇 회차에
+// 해당하는지 순차 소진(FIFO)으로 시뮬레이션합니다. PT 시간표에 예약을 안 잡아도(트레이너가 바로
+// 운동일지만 쓰는 경우가 실제로 많습니다) 똑같이 계산할 수 있어야 해서, 위 computeSessionNumber
+// (PT 시간표 예약 기준)와 별도로 운동일지 자체의 날짜만으로 계산하는 버전입니다.
+// sortedLogs: 그 회원의 로그 배열, 날짜 오름차순 정렬(각 항목은 최소 {id, date} 보유).
+// 반환값: {로그id: {n, total, contract}} 맵.
+export function simulateLogContracts(mem, sortedLogs) {
+  const contracts = mem.contracts || []
+  const result = {}
+  if (!contracts.length) {
+    const total = mem.count ?? mem.product?.count
+    sortedLogs.forEach((log, i) => { result[log.id] = {n: i+1, total, contract: null} })
+    return result
+  }
+  let ci = 0, used = 0
+  for (const log of sortedLogs) {
+    while (ci < contracts.length-1 && used >= (contracts[ci].count ?? contracts[ci].product.count)) { ci++; used = 0 }
+    const contract = contracts[ci]
+    used++
+    result[log.id] = {n: used, total: contract.count ?? contract.product.count, contract}
+  }
+  return result
+}

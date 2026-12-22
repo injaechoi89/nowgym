@@ -2,7 +2,7 @@ import {useState, useEffect, useRef, useMemo} from 'react'
 import {useSyncedState} from '../useSyncedState.js'
 import {TODAY,TRAINERS,EXERCISES_INIT,PT_MEMBERS_INIT,PT_DATA,ML,WD,fmtDate,fmtDateShort,WORKOUT_LOGS_STORE_KEY,WORKOUT_LOGS_INIT,genToken} from '../data.js'
 import {shareKakaoText} from '../kakaoShare.js'
-import {computeSessionNumber} from '../ptSession.js'
+import {simulateLogContracts} from '../ptSession.js'
 import ExerciseVolumeModal from './ExerciseVolumeModal.jsx'
 import SingleSeriesLineChart from './SingleSeriesLineChart.jsx'
 const exVolume = ex => ex.sets.reduce((a,s)=>a+(parseFloat(s.w)||0)*(parseFloat(s.r)||0),0)
@@ -158,7 +158,6 @@ export default function PTDiary({role, myTrainer, diaryJump, onDiaryJumpHandled}
   const memberLogs = trLogs.filter(l=>l.memberName===selMemberName)
   const memberLogByDate = {}; memberLogs.forEach(l=>{memberLogByDate[dateKeyOfDate(l.date)]=l})
   const memberBookedSet = new Set((ptData[effectiveTrainer]||[]).filter(p=>p.m===selMemberName).map(p=>p.dateKey))
-  const pts = (ptData[effectiveTrainer]||[]).filter(p=>typeof p.dateKey==='string')
   const fd=new Date(year,month,1).getDay(); const dim=new Date(year,month+1,0).getDate()
   const changeMonth=d=>{let m=month+d,y=year;if(m>11){m=0;y++}if(m<0){m=11;y--}setMonth(m);setYear(y)}
   const togglePart=p=>setWParts(ps=>ps.includes(p)?ps.filter(x=>x!==p):[...ps,p])
@@ -224,15 +223,17 @@ export default function PTDiary({role, myTrainer, diaryJump, onDiaryJumpHandled}
       const cntMap={}; forMember.forEach((x,i)=>{cntMap[x.id]=i+1})
       return {...l,[effectiveTrainer]:merged.map(x=>x.memberName===selMemberName?{...x,cnt:cntMap[x.id]}:x)}
     })
-    // 처음 저장하는(수정이 아닌) 루틴이고, 그 날짜에 PT 예약이 잡혀있었다면 "완료" 처리로 보고
-    // 회원에게 진행 상황(n회차/총횟수, 남은 횟수, 만료일)을 카카오톡으로 보낼 수 있는 미리보기를
-    // 띄웁니다. 예약이 없으면(운동일지만 단독으로 작성한 경우) 조용히 건너뜁니다.
+    // 처음 저장하는(수정이 아닌) 루틴이면 "완료" 처리로 보고, 회원에게 진행 상황(n회차/총횟수,
+    // 남은 횟수, 만료일)을 카카오톡으로 보낼 수 있는 미리보기를 띄웁니다. PT 시간표에 예약을
+    // 미리 안 잡아도(운동일지만 바로 쓰는 경우가 실제로 많습니다) 동작하도록, 예약이 아니라 이
+    // 회원의 운동일지 날짜 자체를 계약 순서대로 순차 소진(FIFO) 시뮬레이션해서 회차를 구합니다.
     if (isNewLog) {
       const mem = members.find(m=>m.name===selMemberName && m.trainer===effectiveTrainer)
-      const booking = pts.find(p=>p.m===selMemberName && p.dateKey===selDateKey)
-      if (mem && booking) {
-        const sessionInfo = computeSessionNumber(mem, booking.dateKey, booking.hour, pts, [], booking.contractId)
-        if (sessionInfo) openKkProgress(nl, sessionInfo)
+      if (mem) {
+        const sortedLogs = [...memberLogs, nl].sort((a,b)=>a.date-b.date)
+        const sim = simulateLogContracts(mem, sortedLogs)
+        const info = sim[nl.id]
+        if (info) openKkProgress(nl, {n:info.n, total:info.total, targetContract:info.contract})
       }
     }
     setView('calendar')
