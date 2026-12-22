@@ -2,7 +2,6 @@ import {useState, useEffect, useRef, useMemo} from 'react'
 import {useSyncedState} from '../useSyncedState.js'
 import {TODAY,TRAINERS,EXERCISES_INIT,PT_MEMBERS_INIT,PT_DATA,ML,WD,fmtDate,fmtDateShort,WORKOUT_LOGS_STORE_KEY,WORKOUT_LOGS_INIT,genToken} from '../data.js'
 import {shareKakaoText} from '../kakaoShare.js'
-import {simulateLogContracts} from '../ptSession.js'
 import ExerciseVolumeModal from './ExerciseVolumeModal.jsx'
 import SingleSeriesLineChart from './SingleSeriesLineChart.jsx'
 const exVolume = ex => ex.sets.reduce((a,s)=>a+(parseFloat(s.w)||0)*(parseFloat(s.r)||0),0)
@@ -144,6 +143,8 @@ export default function PTDiary({role, myTrainer, diaryJump, onDiaryJumpHandled}
   const [wParts, setWParts] = useState([])
   const [wMemo, setWMemo] = useState('')
   const [wMedia, setWMedia] = useState([])
+  const [wPtOn, setWPtOn] = useState(true)
+  const [wPtN, setWPtN] = useState(null)
   const [exModal, setExModal] = useState(false)
   const [exInfo, setExInfo] = useState(null)
   const [volEx, setVolEx] = useState(null)
@@ -158,6 +159,15 @@ export default function PTDiary({role, myTrainer, diaryJump, onDiaryJumpHandled}
   const memberLogs = trLogs.filter(l=>l.memberName===selMemberName)
   const memberLogByDate = {}; memberLogs.forEach(l=>{memberLogByDate[dateKeyOfDate(l.date)]=l})
   const memberBookedSet = new Set((ptData[effectiveTrainer]||[]).filter(p=>p.m===selMemberName).map(p=>p.dateKey))
+  // "PT 횟수에 포함" 체크는 운동일지 저장 순서가 아니라 선생님이 직접 확정하는 값입니다(회차 꼬임
+  // 방지). 회원의 현재(최신) 계약 기준으로, 지금까지 확정된 회차 중 가장 큰 값 + 1을 기본값으로
+  // 제안하되, 드롭다운에서 선생님이 직접 다른 회차로 바꿀 수 있습니다.
+  const currentContract = selMember?.contracts?.length ? selMember.contracts[selMember.contracts.length-1] : null
+  const ptTotalForMember = currentContract ? (currentContract.count ?? currentContract.product.count) : (selMember ? (selMember.count ?? selMember.product.count) : null)
+  const maxConfirmedPtN = memberLogs.reduce((max,l)=>{
+    if (l.ptSession && (!currentContract || l.ptSession.contractId===currentContract.id)) return Math.max(max, l.ptSession.n)
+    return max
+  }, 0)
   const fd=new Date(year,month,1).getDay(); const dim=new Date(year,month+1,0).getDate()
   const changeMonth=d=>{let m=month+d,y=year;if(m>11){m=0;y++}if(m<0){m=11;y--}setMonth(m);setYear(y)}
   const togglePart=p=>setWParts(ps=>ps.includes(p)?ps.filter(x=>x!==p):[...ps,p])
@@ -193,11 +203,18 @@ export default function PTDiary({role, myTrainer, diaryJump, onDiaryJumpHandled}
   const openMemberList = () => { setView('members'); setSelMemberName('') }
   const openMember = (name) => { setSelMemberName(name); setYear(TODAY.getFullYear()); setMonth(TODAY.getMonth()); setView('calendar') }
   const resetForm = () => { setWExs([]); setWParts([]); setWMemo(''); setWMedia([]); setWInt('💪 보통') }
-  const startNewRoutine = (dateKey) => { setSelDateKey(dateKey); setSelLog(null); resetForm(); setView('write') }
+  const startNewRoutine = (dateKey) => {
+    setSelDateKey(dateKey); setSelLog(null); resetForm()
+    setWPtOn(true)
+    setWPtN(ptTotalForMember ? Math.min(maxConfirmedPtN+1, ptTotalForMember) : maxConfirmedPtN+1)
+    setView('write')
+  }
   const startEditRoutine = (log) => {
     setSelDateKey(dateKeyOfDate(log.date)); setSelLog(log)
     setWExs(log.exs.map(e=>({name:e.name,memo:e.memo||'',sets:e.sets.map(s=>({...s}))})))
     setWParts([...log.parts]); setWMemo(log.memo); setWMedia([...log.media]); setWInt(log.int)
+    setWPtOn(!!log.ptSession)
+    setWPtN(log.ptSession?.n ?? (ptTotalForMember ? Math.min(maxConfirmedPtN+1, ptTotalForMember) : maxConfirmedPtN+1))
     setView('write')
   }
   const openDay = (dateKey) => {
@@ -215,7 +232,10 @@ export default function PTDiary({role, myTrainer, diaryJump, onDiaryJumpHandled}
     const [py,pm,pd] = selDateKey.split('-').map(Number)
     const ld = new Date(py,pm-1,pd)
     const id = selLog ? selLog.id : 'l'+Date.now()
-    const nl = {id, memberName:selMemberName, date:ld, int:wInt, parts:[...wParts], exs:wExs.map(e=>({name:e.name,memo:e.memo||'',sets:e.sets.map(s=>({...s}))})), memo:wMemo, media:[...wMedia]}
+    // "PT 횟수에 포함" 체크를 켰으면 선생님이 직접 고른 회차를 그 로그에 그대로 저장합니다.
+    // 운동일지 작성 순서나 예약 여부와 무관하게, 이 값 자체가 "공식 회차"의 유일한 기준입니다.
+    const ptSession = wPtOn ? {n:wPtN, total:ptTotalForMember, contractId:currentContract?.id ?? null} : null
+    const nl = {id, memberName:selMemberName, date:ld, int:wInt, parts:[...wParts], exs:wExs.map(e=>({name:e.name,memo:e.memo||'',sets:e.sets.map(s=>({...s}))})), memo:wMemo, media:[...wMedia], ptSession}
     setLogs(l=>{
       const rest=(l[effectiveTrainer]||[]).filter(x=>x.id!==id)
       const merged=[...rest,nl]
@@ -223,18 +243,10 @@ export default function PTDiary({role, myTrainer, diaryJump, onDiaryJumpHandled}
       const cntMap={}; forMember.forEach((x,i)=>{cntMap[x.id]=i+1})
       return {...l,[effectiveTrainer]:merged.map(x=>x.memberName===selMemberName?{...x,cnt:cntMap[x.id]}:x)}
     })
-    // 처음 저장하는(수정이 아닌) 루틴이면 "완료" 처리로 보고, 회원에게 진행 상황(n회차/총횟수,
-    // 남은 횟수, 만료일)을 카카오톡으로 보낼 수 있는 미리보기를 띄웁니다. PT 시간표에 예약을
-    // 미리 안 잡아도(운동일지만 바로 쓰는 경우가 실제로 많습니다) 동작하도록, 예약이 아니라 이
-    // 회원의 운동일지 날짜 자체를 계약 순서대로 순차 소진(FIFO) 시뮬레이션해서 회차를 구합니다.
-    if (isNewLog) {
-      const mem = members.find(m=>m.name===selMemberName && m.trainer===effectiveTrainer)
-      if (mem) {
-        const sortedLogs = [...memberLogs, nl].sort((a,b)=>a.date-b.date)
-        const sim = simulateLogContracts(mem, sortedLogs)
-        const info = sim[nl.id]
-        if (info) openKkProgress(nl, {n:info.n, total:info.total, targetContract:info.contract})
-      }
+    // 처음 저장하는(수정이 아닌) 루틴이고 PT 횟수에 포함했다면, 회원에게 진행 상황(n회차/총횟수,
+    // 남은 횟수, 만료일)을 카카오톡으로 보낼 수 있는 미리보기를 띄웁니다.
+    if (isNewLog && ptSession) {
+      openKkProgress(nl, {n:ptSession.n, total:ptSession.total, targetContract:currentContract})
     }
     setView('calendar')
   }
@@ -492,6 +504,22 @@ export default function PTDiary({role, myTrainer, diaryJump, onDiaryJumpHandled}
                   {['😊 쉬움','💪 보통','🔥 힘듦','💀 최고'].map(v=><button key={v} style={{flex:1,minWidth:0,padding:'6px 2px',border:'0.5px solid '+(wInt===v?'var(--green)':'var(--border)'),borderRadius:'var(--radius)',background:wInt===v?'var(--green-light)':'transparent',fontSize:11,cursor:'pointer',color:wInt===v?'var(--green-dark)':'var(--text2)',fontWeight:wInt===v?500:400}} onClick={()=>setWInt(v)}>{v}</button>)}
                 </div>
               </div>
+            </div>
+            <div className="card" style={{marginBottom:12}}>
+              <label style={{fontSize:12,color:'var(--text3)',display:'flex',alignItems:'center',gap:8,cursor:'pointer'}}>
+                <input type="checkbox" checked={wPtOn} onChange={e=>setWPtOn(e.target.checked)}/>
+                이 세션을 PT 횟수에 포함
+              </label>
+              {wPtOn && (
+                <div style={{marginTop:8,display:'flex',alignItems:'center',gap:8}}>
+                  <span style={{fontSize:12,color:'var(--text3)'}}>회차</span>
+                  <select value={wPtN||1} onChange={e=>setWPtN(+e.target.value)} style={{fontSize:13,padding:'5px 8px'}}>
+                    {Array.from({length:ptTotalForMember||1},(_,i)=>i+1).map(n=>
+                      <option key={n} value={n}>{n}회차{ptTotalForMember?` / ${ptTotalForMember}`:''}</option>
+                    )}
+                  </select>
+                </div>
+              )}
             </div>
             <div className="card" style={{marginBottom:12}}>
               <label style={{fontSize:12,color:'var(--text3)',display:'block',marginBottom:8}}>운동 부위</label>

@@ -1,7 +1,6 @@
 import { useState } from 'react'
 import { useSyncedState } from '../useSyncedState.js'
 import { PT_MEMBERS_INIT, EXERCISES_INIT, WORKOUT_LOGS_STORE_KEY, WORKOUT_LOGS_INIT, WD, fmtDate } from '../data.js'
-import { simulateLogContracts } from '../ptSession.js'
 import ExerciseVolumeModal from './ExerciseVolumeModal.jsx'
 
 const exVolume = ex => ex.sets.reduce((a,s)=>a+(parseFloat(s.w)||0)*(parseFloat(s.r)||0),0)
@@ -31,17 +30,14 @@ export default function MemberDiaryView({ token }) {
     .filter(l => l.memberName===member.name)
     .sort((a,b) => b.date-a.date)
 
-  // 진행중인 PT 현황: 운동일지 날짜를 계약 순서대로 순차 소진(FIFO)해서, 가장 최근(현재) 계약
-  // 기준으로 진행한 날짜·완료 횟수·남은 횟수·만료일을 보여줍니다. (카카오 발송 때와 같은 계산)
+  // 진행중인 PT 현황: 트레이너가 운동일지 저장 시 "PT 횟수에 포함"으로 직접 확정한 회차만
+  // 집계합니다(ptSession 필드). 자동으로 순서를 추측하지 않고 트레이너가 확정한 값만 신뢰합니다.
   const currentContract = member.contracts && member.contracts.length ? member.contracts[member.contracts.length-1] : null
-  const myLogsAsc = myLogs.slice().sort((a,b)=>a.date-b.date)
-  const sim = simulateLogContracts(member, myLogsAsc)
-  const completedLogs = myLogsAsc.filter(l => {
-    const info = sim[l.id]
-    return currentContract ? info?.contract?.id===currentContract.id : true
-  })
+  const confirmedLogs = myLogs
+    .filter(l => l.ptSession && (!currentContract || l.ptSession.contractId===currentContract.id))
+    .slice().sort((a,b)=>a.ptSession.n-b.ptSession.n)
   const totalCount = currentContract ? (currentContract.count ?? currentContract.product.count) : (member.count ?? member.product.count)
-  const completedCount = completedLogs.length
+  const completedCount = confirmedLogs.reduce((max,l)=>Math.max(max,l.ptSession.n), 0)
   const remainCount = Math.max(0, totalCount-completedCount)
   const expireDate = currentContract?.expire ?? member.expire
 
@@ -58,12 +54,12 @@ export default function MemberDiaryView({ token }) {
           <div className="rrow"><span className="rl">완료</span><span className="rv g">{completedCount}회 / {totalCount}회</span></div>
           <div className="rrow"><span className="rl">남은 횟수</span><span className="rv">{remainCount}회</span></div>
           {expireDate && <div className="rrow"><span className="rl">계약 만료일</span><span className="rv">{fmtDate(expireDate)}</span></div>}
-          {completedLogs.length>0 && (
+          {confirmedLogs.length>0 && (
             <div style={{marginTop:10}}>
               <div style={{fontSize:11,color:'var(--text3)',marginBottom:6}}>진행한 날짜</div>
               <div style={{display:'flex',flexWrap:'wrap',gap:6}}>
-                {completedLogs.map((l,i)=>(
-                  <span key={l.id} style={{fontSize:11,padding:'3px 8px',borderRadius:10,background:'var(--surface1)',color:'var(--text2)'}}>{i+1}. {l.date.getMonth()+1}/{l.date.getDate()}</span>
+                {confirmedLogs.map(l=>(
+                  <span key={l.id} style={{fontSize:11,padding:'3px 8px',borderRadius:10,background:'var(--surface1)',color:'var(--text2)'}}>{l.ptSession.n}. {l.date.getMonth()+1}/{l.date.getDate()}</span>
                 ))}
               </div>
             </div>
