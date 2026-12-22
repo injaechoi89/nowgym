@@ -33,6 +33,27 @@ export default function Dashboard({role}) {
         <div className="metric"><div className="metric-label">PT 매출</div><div className="metric-val b">{fmtM(d.ptTotal)}</div><div className="metric-sub">전체의 {Math.round(d.ptTotal/d.total*100)}%</div></div>
         <div className="metric"><div className="metric-label">1인 평균</div><div className="metric-val">{fmtM(Math.round(d.total/(d.newMem+d.reReg)))}</div><div className="metric-sub">만원 / 회원</div></div>
       </div>
+      <div className="card" style={{marginBottom:14}}>
+        <div className="card-title">신규 · 재등록 비율 <span style={{fontSize:11,color:'var(--text3)'}}>{ML[month-1]} 총 {d.newMem+d.reReg}명</span></div>
+        {(()=>{
+          const total=d.newMem+d.reReg
+          const newPct=total?Math.round(d.newMem/total*100):0
+          const rePct=total?100-newPct:0
+          return (
+            <>
+              <div style={{display:'flex',height:10,borderRadius:5,overflow:'hidden',background:'var(--surface1)'}}>
+                {d.newMem>0&&<div style={{width:newPct+'%',background:'var(--green)'}}></div>}
+                {d.newMem>0&&d.reReg>0&&<div style={{width:2,flexShrink:0,background:'var(--surface)'}}></div>}
+                {d.reReg>0&&<div style={{width:rePct+'%',background:'var(--blue)'}}></div>}
+              </div>
+              <div style={{display:'flex',justifyContent:'space-between',marginTop:8,fontSize:12,flexWrap:'wrap',gap:8}}>
+                <span style={{display:'flex',alignItems:'center',gap:5,color:'var(--text2)'}}><span style={{width:9,height:9,borderRadius:'50%',background:'var(--green)',display:'inline-block',flexShrink:0}}></span>신규 {d.newMem}명 <span style={{color:'var(--text3)'}}>({newPct}%)</span></span>
+                <span style={{display:'flex',alignItems:'center',gap:5,color:'var(--text2)'}}><span style={{width:9,height:9,borderRadius:'50%',background:'var(--blue)',display:'inline-block',flexShrink:0}}></span>재등록 {d.reReg}명 <span style={{color:'var(--text3)'}}>({rePct}%)</span></span>
+              </div>
+            </>
+          )
+        })()}
+      </div>
       <div className="grid-2">
         <div className="card">
           <div className="card-title">결제 수단별 매출</div>
