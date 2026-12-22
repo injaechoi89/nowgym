@@ -146,6 +146,7 @@ export default function PTDiary({role, myTrainer, diaryJump, onDiaryJumpHandled}
   const [wPtOn, setWPtOn] = useState(true)
   const [wPtN, setWPtN] = useState(null)
   const [exModal, setExModal] = useState(false)
+  const [exPickSearch, setExPickSearch] = useState('')
   const [exInfo, setExInfo] = useState(null)
   const [volEx, setVolEx] = useState(null)
   const [kkModal, setKkModal] = useState(null)
@@ -571,7 +572,7 @@ export default function PTDiary({role, myTrainer, diaryJump, onDiaryJumpHandled}
                   <ExMemoInput value={ex.memo} onCommit={val=>updExMemo(bi,val)}/>
                 </div>
               ))}
-              <button className="btn btn-outline" style={{width:'100%',marginBottom:10}} onClick={()=>setExModal(true)}>+ 종목 추가</button>
+              <button className="btn btn-outline" style={{width:'100%',marginBottom:10}} onClick={()=>{setExPickSearch('');setExModal(true)}}>+ 종목 추가</button>
               <div style={{display:'flex',gap:8}}>
                 <button className="btn btn-outline" style={{flex:1,padding:12,fontSize:14}} onClick={()=>selLog?setView('detail'):setView('calendar')}>취소</button>
                 <button className="btn btn-g" style={{flex:2,padding:12,fontSize:14}} onClick={saveLog}>루틴 저장</button>
@@ -584,7 +585,22 @@ export default function PTDiary({role, myTrainer, diaryJump, onDiaryJumpHandled}
         <div className="modal-backdrop" onClick={e=>e.target===e.currentTarget&&setExModal(false)}>
           <div className="modal">
             <div className="modal-title">운동 종목 선택</div>
-            {Object.entries(exByCat).map(([cat,exs])=>(
+            <input
+              type="text"
+              value={exPickSearch}
+              onChange={e=>setExPickSearch(e.target.value)}
+              placeholder="🔍 운동명으로 검색"
+              style={{width:'100%',marginBottom:12,boxSizing:'border-box'}}
+            />
+            {(()=>{
+              const q=exPickSearch.trim().toLowerCase()
+              const filtered=Object.fromEntries(
+                Object.entries(exByCat)
+                  .map(([cat,exs])=>[cat, q?exs.filter(ex=>ex.name.toLowerCase().includes(q)):exs])
+                  .filter(([,exs])=>exs.length>0)
+              )
+              if(q&&Object.keys(filtered).length===0) return <div style={{textAlign:'center',padding:'1.5rem',color:'var(--text3)',fontSize:13}}>검색 결과가 없어요.</div>
+              return Object.entries(filtered).map(([cat,exs])=>(
               <div key={cat} style={{marginBottom:12}}>
                 <div style={{fontSize:12,fontWeight:500,color:'var(--text3)',marginBottom:6}}>{cat}</div>
                 <div style={{display:'flex',gap:6,flexWrap:'wrap'}}>
@@ -599,7 +615,8 @@ export default function PTDiary({role, myTrainer, diaryJump, onDiaryJumpHandled}
                   ))}
                 </div>
               </div>
-            ))}
+              ))
+            })()}
             <button className="btn btn-outline" style={{width:'100%',marginTop:8}} onClick={()=>setExModal(false)}>닫기</button>
           </div>
         </div>

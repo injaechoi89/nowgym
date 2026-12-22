@@ -82,6 +82,13 @@ export default function Settings({ role, myTrainer }) {
 
   const exByCat = {}
   exercises.forEach(e => { (exByCat[e.category] = exByCat[e.category] || []).push(e) })
+  const [exSearch, setExSearch] = useState('')
+  const exSearchQ = exSearch.trim().toLowerCase()
+  const filteredExByCat = Object.fromEntries(
+    Object.entries(exByCat)
+      .map(([cat, exs]) => [cat, exSearchQ ? exs.filter(e=>e.name.toLowerCase().includes(exSearchQ)) : exs])
+      .filter(([,exs]) => exs.length>0)
+  )
 
   const openNewEx = () => setExForm(emptyExForm())
   const openEditEx = (ex) => setExForm({...ex})
@@ -177,7 +184,17 @@ export default function Settings({ role, myTrainer }) {
         <p style={{fontSize:13,color:'var(--text3)',margin:'6px 0 14px'}}>
           PT 운동일지에서 선택할 수 있는 운동 종목입니다. 운동명·설명·사진·영상 링크를 등록/수정할 수 있어요.
         </p>
-        {Object.entries(exByCat).map(([cat, exs]) => (
+        <input
+          type="text"
+          value={exSearch}
+          onChange={e=>setExSearch(e.target.value)}
+          placeholder="🔍 운동명으로 검색"
+          style={{width:'100%',marginBottom:14,boxSizing:'border-box'}}
+        />
+        {exSearchQ && Object.keys(filteredExByCat).length===0 && (
+          <div style={{textAlign:'center',padding:'1.5rem',color:'var(--text3)',fontSize:13}}>검색 결과가 없어요.</div>
+        )}
+        {Object.entries(filteredExByCat).map(([cat, exs]) => (
           <div key={cat} style={{border:'0.5px solid var(--border)',borderRadius:'var(--radius)',marginBottom:10,overflow:'hidden'}}>
             <div style={{fontSize:12,fontWeight:600,color:'var(--green-dark)',background:'var(--green-light)',padding:'6px 12px'}}>{cat} <span style={{fontWeight:400,color:'var(--text3)'}}>· {exs.length}개</span></div>
             <div style={{padding:'0 12px'}}>
