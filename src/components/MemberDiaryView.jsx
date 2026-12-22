@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { useSyncedState } from '../useSyncedState.js'
-import { PT_MEMBERS_INIT, EXERCISES_INIT, WORKOUT_LOGS_STORE_KEY, WORKOUT_LOGS_INIT, WD, fmtDate } from '../data.js'
+import { PT_MEMBERS_INIT, EXERCISES_INIT, PT_DATA, WORKOUT_LOGS_STORE_KEY, WORKOUT_LOGS_INIT, WD, fmtDate } from '../data.js'
+import { dateKeyToDate } from '../ptSession.js'
 import ExerciseVolumeModal from './ExerciseVolumeModal.jsx'
 
 const exVolume = ex => ex.sets.reduce((a,s)=>a+(parseFloat(s.w)||0)*(parseFloat(s.r)||0),0)
@@ -10,6 +11,7 @@ export default function MemberDiaryView({ token }) {
   const [members] = useSyncedState('nowgym-pt-members', PT_MEMBERS_INIT)
   const [exercises] = useSyncedState('nowgym-exercises', EXERCISES_INIT)
   const [logs] = useSyncedState(WORKOUT_LOGS_STORE_KEY, WORKOUT_LOGS_INIT)
+  const [ptData] = useSyncedState('nowgym-pt-schedule', PT_DATA)
   const [exInfo, setExInfo] = useState(null)
   const [volEx, setVolEx] = useState(null)
   const member = members.find(m => m.token === token)
@@ -30,12 +32,40 @@ export default function MemberDiaryView({ token }) {
     .filter(l => l.memberName===member.name)
     .sort((a,b) => b.date-a.date)
 
+  // 진행중인 PT 현황: 가장 최근(현재) 계약 기준으로 진행한 날짜·완료 횟수·남은 횟수·만료일을 보여줍니다.
+  const currentContract = member.contracts && member.contracts.length ? member.contracts[member.contracts.length-1] : null
+  const myBookings = (ptData[member.trainer]||[]).filter(p=>typeof p.dateKey==='string' && p.m===member.name)
+  const completedBookings = (currentContract ? myBookings.filter(p=>p.contractId===currentContract.id) : myBookings)
+    .slice().sort((a,b)=>dateKeyToDate(a.dateKey)-dateKeyToDate(b.dateKey))
+  const totalCount = currentContract ? (currentContract.count ?? currentContract.product.count) : (member.count ?? member.product.count)
+  const completedCount = completedBookings.length
+  const remainCount = Math.max(0, totalCount-completedCount)
+  const expireDate = currentContract?.expire ?? member.expire
+
   return (
     <div style={{minHeight:'100vh',background:'var(--bg)'}}>
       <div style={{maxWidth:640,margin:'0 auto',padding:'24px 16px 60px'}}>
         <div style={{textAlign:'center',marginBottom:20}}>
           <div style={{fontSize:20,fontWeight:600}}>🏋️ {member.name}님의 운동일지</div>
           <div style={{fontSize:13,color:'var(--text3)',marginTop:4}}>{member.trainer} 트레이너 · {member.product.name}</div>
+        </div>
+        <div className="card" style={{marginBottom:16}}>
+          <div className="card-title">PT 진행 현황</div>
+          <div className="rrow"><span className="rl">진행중 상품</span><span className="rv">{currentContract?.product?.name || member.product.name}</span></div>
+          <div className="rrow"><span className="rl">완료</span><span className="rv g">{completedCount}회 / {totalCount}회</span></div>
+          <div className="rrow"><span className="rl">남은 횟수</span><span className="rv">{remainCount}회</span></div>
+          {expireDate && <div className="rrow"><span className="rl">계약 만료일</span><span className="rv">{fmtDate(expireDate)}</span></div>}
+          {completedBookings.length>0 && (
+            <div style={{marginTop:10}}>
+              <div style={{fontSize:11,color:'var(--text3)',marginBottom:6}}>진행한 날짜</div>
+              <div style={{display:'flex',flexWrap:'wrap',gap:6}}>
+                {completedBookings.map((b,i)=>{
+                  const d = dateKeyToDate(b.dateKey)
+                  return <span key={i} style={{fontSize:11,padding:'3px 8px',borderRadius:10,background:'var(--surface1)',color:'var(--text2)'}}>{i+1}. {d.getMonth()+1}/{d.getDate()}</span>
+                })}
+              </div>
+            </div>
+          )}
         </div>
         {myLogs.length===0 && <div style={{textAlign:'center',padding:'3rem 1rem',color:'var(--text3)'}}>아직 기록된 운동일지가 없어요.</div>}
         {myLogs.map(l => (
