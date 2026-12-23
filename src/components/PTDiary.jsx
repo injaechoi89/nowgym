@@ -172,10 +172,15 @@ export default function PTDiary({role, myTrainer, diaryJump, onDiaryJumpHandled}
   const fd=new Date(year,month,1).getDay(); const dim=new Date(year,month+1,0).getDate()
   const changeMonth=d=>{let m=month+d,y=year;if(m>11){m=0;y++}if(m<0){m=11;y--}setMonth(m);setYear(y)}
   const togglePart=p=>setWParts(ps=>ps.includes(p)?ps.filter(x=>x!==p):[...ps,p])
-  const addEx=ex=>{
-    setWExs(es=>[...es,{name:ex.name,memo:'',sets:[{w:'',r:'',u:''}]}])
+  // 운동 종목 선택 모달에서 칩을 누르면 바로 추가/제거되는 토글입니다(운동 부위 선택과 같은
+  // 방식). 모달을 닫지 않아서 한 번에 여러 종목을 연달아 고를 수 있습니다.
+  const toggleEx=ex=>{
+    setWExs(es=>{
+      const idx=es.findIndex(e=>e.name===ex.name)
+      if(idx>=0) return es.filter((_,i)=>i!==idx)
+      return [...es,{name:ex.name,memo:'',sets:[{w:'',r:'',u:''}]}]
+    })
     if(ex.category)setWParts(ps=>ps.includes(ex.category)?ps:[...ps,ex.category])
-    setExModal(false)
   }
   const prevRecordFor=exName=>{
     const sorted=memberLogs.filter(l=>!(selLog&&l.id===selLog.id)).slice().sort((a,b)=>b.date-a.date)
@@ -585,6 +590,7 @@ export default function PTDiary({role, myTrainer, diaryJump, onDiaryJumpHandled}
         <div className="modal-backdrop" onClick={e=>e.target===e.currentTarget&&setExModal(false)}>
           <div className="modal">
             <div className="modal-title">운동 종목 선택</div>
+            <div style={{fontSize:11,color:'var(--text3)',marginBottom:10}}>여러 종목을 눌러 한 번에 담을 수 있어요 · 다시 누르면 선택 해제돼요</div>
             <input
               type="text"
               value={exPickSearch}
@@ -604,20 +610,24 @@ export default function PTDiary({role, myTrainer, diaryJump, onDiaryJumpHandled}
               <div key={cat} style={{marginBottom:12}}>
                 <div style={{fontSize:12,fontWeight:500,color:'var(--text3)',marginBottom:6}}>{cat}</div>
                 <div style={{display:'flex',gap:6,flexWrap:'wrap'}}>
-                  {exs.map(ex=>(
-                    <div key={ex.id} style={{display:'flex',alignItems:'center',border:'0.5px solid var(--border)',borderRadius:20,background:'var(--surface1)'}}>
-                      <button style={{display:'flex',alignItems:'center',gap:6,padding:'6px 8px 6px 14px',border:'none',background:'transparent',borderRadius:20,fontSize:13,cursor:'pointer'}} onClick={()=>addEx(ex)}>
-                        {ex.imageUrl&&<img src={ex.imageUrl} alt="" style={{width:20,height:20,borderRadius:4,objectFit:'cover'}}/>}
-                        {ex.name}
-                      </button>
-                      {(ex.desc||ex.videoUrl||ex.imageUrl)&&<button style={{background:'transparent',border:'none',color:'var(--text3)',cursor:'pointer',fontSize:13,padding:'4px 10px 4px 0'}} onClick={()=>setExInfo(ex)}>ⓘ</button>}
-                    </div>
-                  ))}
+                  {exs.map(ex=>{
+                    const selected=wExs.some(e=>e.name===ex.name)
+                    return (
+                      <div key={ex.id} style={{display:'flex',alignItems:'center',border:'1.5px solid '+(selected?'var(--green)':'var(--border)'),borderRadius:20,background:selected?'var(--green-light)':'var(--surface1)'}}>
+                        <button style={{display:'flex',alignItems:'center',gap:6,padding:'6px 8px 6px 14px',border:'none',background:'transparent',borderRadius:20,fontSize:13,cursor:'pointer',color:selected?'var(--green-dark)':'var(--text)',fontWeight:selected?600:400}} onClick={()=>toggleEx(ex)}>
+                          {selected?'✓ ':''}
+                          {ex.imageUrl&&<img src={ex.imageUrl} alt="" style={{width:20,height:20,borderRadius:4,objectFit:'cover'}}/>}
+                          {ex.name}
+                        </button>
+                        {(ex.desc||ex.videoUrl||ex.imageUrl)&&<button style={{background:'transparent',border:'none',color:'var(--text3)',cursor:'pointer',fontSize:13,padding:'4px 10px 4px 0'}} onClick={()=>setExInfo(ex)}>ⓘ</button>}
+                      </div>
+                    )
+                  })}
                 </div>
               </div>
               ))
             })()}
-            <button className="btn btn-outline" style={{width:'100%',marginTop:8}} onClick={()=>setExModal(false)}>닫기</button>
+            <button className="btn btn-g" style={{width:'100%',marginTop:8}} onClick={()=>setExModal(false)}>선택 완료</button>
           </div>
         </div>
       )}
