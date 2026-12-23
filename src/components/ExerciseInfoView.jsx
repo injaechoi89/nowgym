@@ -1,5 +1,6 @@
 import { useSyncedState } from '../useSyncedState.js'
 import { EXERCISES_INIT } from '../data.js'
+import ExercisePhoto from './ExercisePhoto.jsx'
 
 // 카카오톡 등으로 공유된 운동 종목 링크로 들어왔을 때, 로그인 없이 그 운동의
 // 설명·사진·영상을 볼 수 있는 공개 화면입니다. 운동 정보는 민감한 데이터가
@@ -25,7 +26,7 @@ export default function ExerciseInfoView({ id }) {
         <div style={{fontSize:11,color:'var(--text3)',textAlign:'center',marginBottom:16}}>🏋️ 나우짐 · {ex.category}</div>
         <div className="card">
           <div className="card-title">{ex.name}</div>
-          {ex.imageUrl && <img src={ex.imageUrl} alt={ex.name} style={{width:'100%',borderRadius:'var(--radius)',marginBottom:10,display:'block'}}/>}
+          {ex.hasPhoto && <ExercisePhoto exerciseId={ex.id} alt={ex.name} style={{width:'100%',borderRadius:'var(--radius)',marginBottom:10,display:'block'}}/>}
           {ex.desc
             ? <p style={{fontSize:13,color:'var(--text2)',lineHeight:1.7,marginBottom:14,whiteSpace:'pre-wrap'}}>{ex.desc}</p>
             : <p style={{fontSize:13,color:'var(--text3)',marginBottom:14}}>등록된 설명이 없어요.</p>}

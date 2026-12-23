@@ -3,8 +3,11 @@ import { IDENTITIES, setPin } from '../auth.js'
 import { getHolBonusSettings, setHolBonusSettings, subscribeHolBonusSettings } from '../holSettings.js'
 import { getPtHoursSettings, setPtHoursSettingsFor, subscribePtHoursSettings } from '../ptHoursSettings.js'
 import { useSyncedState } from '../useSyncedState.js'
+import { getSyncedValue, setSyncedValue } from '../docStore.js'
 import { EXERCISES_INIT, PRODUCTS_INIT, TRAINERS, SALARY_POLICY_INIT, VACATION_QUOTA_INIT } from '../data.js'
 import { readFileAsDataUrl, processImage } from '../photoUtils.js'
+import { exercisePhotoKey } from '../exercisePhotos.js'
+import ExercisePhoto from './ExercisePhoto.jsx'
 import { enablePush, checkAndHealPush } from '../push.js'
 
 const emptyExForm = () => ({id:null,category:'',name:'',desc:'',imageUrl:'',videoUrl:''})
@@ -91,7 +94,7 @@ export default function Settings({ role, myTrainer }) {
   )
 
   const openNewEx = () => setExForm(emptyExForm())
-  const openEditEx = (ex) => setExForm({...ex})
+  const openEditEx = (ex) => setExForm({...ex, imageUrl: getSyncedValue(exercisePhotoKey(ex.id), '')})
   const onExImageChange = async (e) => {
     const file = e.target.files[0]
     if (!file) return
@@ -107,13 +110,16 @@ export default function Settings({ role, myTrainer }) {
   const canEditEx = ex => isOwner || ex.createdBy === creatorId
   const saveEx = () => {
     if (!exForm.category.trim() || !exForm.name.trim()) { alert('운동 부위와 운동명을 입력해주세요'); return }
-    const nex = {...exForm, category: exForm.category.trim(), name: exForm.name.trim(), id: exForm.id || 'ex'+Date.now(), createdBy: exForm.id ? exForm.createdBy : creatorId}
+    const id = exForm.id || 'ex'+Date.now()
+    const nex = {id, category: exForm.category.trim(), name: exForm.name.trim(), desc: exForm.desc, videoUrl: exForm.videoUrl, hasPhoto: !!exForm.imageUrl, createdBy: exForm.id ? exForm.createdBy : creatorId}
     setExercises(list => exForm.id ? list.map(x => x.id === exForm.id ? nex : x) : [...list, nex])
+    setSyncedValue(exercisePhotoKey(id), '', exForm.imageUrl || '')
     setExForm(null)
   }
   const deleteEx = (id) => {
     if (!window.confirm('이 운동 종목을 삭제할까요?')) return
     setExercises(list => list.filter(x => x.id !== id))
+    setSyncedValue(exercisePhotoKey(id), '', '')
   }
 
   const openNewProd = () => setProdForm(emptyProdForm())
@@ -200,7 +206,7 @@ export default function Settings({ role, myTrainer }) {
             <div style={{padding:'0 12px'}}>
               {exs.map(ex => (
                 <div key={ex.id} className="rrow" style={{gap:8}}>
-                  {ex.imageUrl && <img src={ex.imageUrl} alt="" style={{width:28,height:28,borderRadius:6,objectFit:'cover'}}/>}
+                  {ex.hasPhoto && <ExercisePhoto exerciseId={ex.id} style={{width:28,height:28,borderRadius:6,objectFit:'cover'}}/>}
                   <span style={{flex:1,fontSize:13}}>{ex.name}</span>
                   {ex.createdBy && <span style={{fontSize:11,color:'var(--text3)'}}>{ex.createdBy==='원장님'?'원장님':`${ex.createdBy} 선생님`} 등록</span>}
                   {canEditEx(ex) ? (

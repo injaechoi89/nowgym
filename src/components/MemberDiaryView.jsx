@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { useSyncedState } from '../useSyncedState.js'
 import { PT_MEMBERS_INIT, EXERCISES_INIT, WORKOUT_LOGS_STORE_KEY, WORKOUT_LOGS_INIT, WD, fmtDate } from '../data.js'
 import ExerciseVolumeModal from './ExerciseVolumeModal.jsx'
+import ExercisePhoto from './ExercisePhoto.jsx'
 
 const exVolume = ex => ex.sets.reduce((a,s)=>a+(parseFloat(s.w)||0)*(parseFloat(s.r)||0),0)
 
@@ -77,7 +78,7 @@ export default function MemberDiaryView({ token }) {
             </div>
             {l.exs.map((e,i) => {
               const info = exercises.find(ex => ex.name===e.name)
-              const hasInfo = info && (info.desc||info.videoUrl||info.imageUrl)
+              const hasInfo = info && (info.desc||info.videoUrl||info.hasPhoto)
               return (
                 <div key={i} style={{marginBottom:8,paddingBottom:8,borderBottom:i<l.exs.length-1?'0.5px solid var(--border)':'none'}}>
                   <div style={{display:'flex',justifyContent:'space-between',fontSize:13,fontWeight:500}}>
@@ -99,7 +100,7 @@ export default function MemberDiaryView({ token }) {
         <div className="modal-backdrop" onClick={e=>e.target===e.currentTarget&&setExInfo(null)}>
           <div className="modal">
             <div className="modal-title">{exInfo.name}</div>
-            {exInfo.imageUrl && <img src={exInfo.imageUrl} alt={exInfo.name} style={{width:'100%',borderRadius:'var(--radius)',marginBottom:10,display:'block'}}/>}
+            {exInfo.hasPhoto && <ExercisePhoto exerciseId={exInfo.id} alt={exInfo.name} style={{width:'100%',borderRadius:'var(--radius)',marginBottom:10,display:'block'}}/>}
             {exInfo.desc && <p style={{fontSize:13,color:'var(--text2)',lineHeight:1.6,marginBottom:10,whiteSpace:'pre-wrap'}}>{exInfo.desc}</p>}
             {exInfo.videoUrl && <a href={exInfo.videoUrl} target="_blank" rel="noreferrer" className="btn btn-outline" style={{width:'100%',display:'block',textAlign:'center',marginBottom:10,textDecoration:'none',boxSizing:'border-box'}}>▶ 운동 영상 보기</a>}
             <button className="btn btn-g" style={{width:'100%'}} onClick={()=>setExInfo(null)}>닫기</button>

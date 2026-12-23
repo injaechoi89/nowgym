@@ -4,6 +4,7 @@ import {TODAY,TRAINERS,EXERCISES_INIT,PT_MEMBERS_INIT,PT_DATA,ML,WD,fmtDate,fmtD
 import {shareKakaoText} from '../kakaoShare.js'
 import ExerciseVolumeModal from './ExerciseVolumeModal.jsx'
 import SingleSeriesLineChart from './SingleSeriesLineChart.jsx'
+import ExercisePhoto from './ExercisePhoto.jsx'
 const exVolume = ex => ex.sets.reduce((a,s)=>a+(parseFloat(s.w)||0)*(parseFloat(s.r)||0),0)
 const dateKeyOf = (y,m0,d) => `${y}-${m0+1}-${d}`
 const dateKeyOfDate = d => dateKeyOf(d.getFullYear(),d.getMonth(),d.getDate())
@@ -462,7 +463,7 @@ export default function PTDiary({role, myTrainer, diaryJump, onDiaryJumpHandled}
               <div key={i} className="card" style={{marginBottom:10}}>
                 <div style={{display:'flex',alignItems:'baseline',gap:6,marginBottom:8}}>
                   <span style={{fontSize:14,fontWeight:500}}>🏋️ {e.name}</span>
-                  {(()=>{const info=exercises.find(ex=>ex.name===e.name); return info&&(info.desc||info.videoUrl||info.imageUrl)&&<button style={{background:'transparent',border:'none',color:'var(--text3)',cursor:'pointer',fontSize:13,padding:0}} onClick={()=>setExInfo(info)}>ⓘ</button>})()}
+                  {(()=>{const info=exercises.find(ex=>ex.name===e.name); return info&&(info.desc||info.videoUrl||info.hasPhoto)&&<button style={{background:'transparent',border:'none',color:'var(--text3)',cursor:'pointer',fontSize:13,padding:0}} onClick={()=>setExInfo(info)}>ⓘ</button>})()}
                   <button title={`${e.name} 볼륨 추이 보기`} style={{background:'transparent',border:'none',color:'var(--text3)',cursor:'pointer',fontSize:13,padding:0}} onClick={()=>setVolEx(e.name)}>📈</button>
                   <span style={{fontSize:11,color:'var(--text3)'}}>VOL {Math.round(exVolume(e)).toLocaleString()}kg</span>
                 </div>
@@ -597,10 +598,10 @@ export default function PTDiary({role, myTrainer, diaryJump, onDiaryJumpHandled}
                       <div key={ex.id} style={{display:'flex',alignItems:'center',border:'1.5px solid '+(selected?'var(--green)':'var(--border)'),borderRadius:20,background:selected?'var(--green-light)':'var(--surface1)'}}>
                         <button style={{display:'flex',alignItems:'center',gap:6,padding:'6px 8px 6px 14px',border:'none',background:'transparent',borderRadius:20,fontSize:13,cursor:'pointer',color:selected?'var(--green-dark)':'var(--text)',fontWeight:selected?600:400}} onClick={()=>toggleEx(ex)}>
                           {selected?'✓ ':''}
-                          {ex.imageUrl&&<img src={ex.imageUrl} alt="" style={{width:20,height:20,borderRadius:4,objectFit:'cover'}}/>}
+                          {ex.hasPhoto&&<ExercisePhoto exerciseId={ex.id} style={{width:20,height:20,borderRadius:4,objectFit:'cover'}}/>}
                           {ex.name}
                         </button>
-                        {(ex.desc||ex.videoUrl||ex.imageUrl)&&<button style={{background:'transparent',border:'none',color:'var(--text3)',cursor:'pointer',fontSize:13,padding:'4px 10px 4px 0'}} onClick={()=>setExInfo(ex)}>ⓘ</button>}
+                        {(ex.desc||ex.videoUrl||ex.hasPhoto)&&<button style={{background:'transparent',border:'none',color:'var(--text3)',cursor:'pointer',fontSize:13,padding:'4px 10px 4px 0'}} onClick={()=>setExInfo(ex)}>ⓘ</button>}
                       </div>
                     )
                   })}
@@ -616,7 +617,7 @@ export default function PTDiary({role, myTrainer, diaryJump, onDiaryJumpHandled}
         <div className="modal-backdrop" onClick={e=>e.target===e.currentTarget&&setExInfo(null)}>
           <div className="modal">
             <div className="modal-title">{exInfo.name}</div>
-            {exInfo.imageUrl&&<img src={exInfo.imageUrl} alt={exInfo.name} style={{width:'100%',borderRadius:'var(--radius)',marginBottom:10,display:'block'}}/>}
+            {exInfo.hasPhoto&&<ExercisePhoto exerciseId={exInfo.id} alt={exInfo.name} style={{width:'100%',borderRadius:'var(--radius)',marginBottom:10,display:'block'}}/>}
             {exInfo.desc&&<p style={{fontSize:13,color:'var(--text2)',lineHeight:1.6,marginBottom:10,whiteSpace:'pre-wrap'}}>{exInfo.desc}</p>}
             {exInfo.videoUrl&&<a href={exInfo.videoUrl} target="_blank" rel="noreferrer" className="btn btn-outline" style={{width:'100%',display:'block',textAlign:'center',marginBottom:10,textDecoration:'none',boxSizing:'border-box'}}>▶ 운동 영상 보기</a>}
             <button className="btn btn-g" style={{width:'100%'}} onClick={()=>setExInfo(null)}>닫기</button>
