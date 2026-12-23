@@ -186,11 +186,11 @@ export default function PTDiary({role, myTrainer, diaryJump, onDiaryJumpHandled}
     const sorted=memberLogs.filter(l=>!(selLog&&l.id===selLog.id)).slice().sort((a,b)=>b.date-a.date)
     for(const l of sorted){
       const found=l.exs.find(e=>e.name===exName)
-      if(found)return {date:l.date,sets:found.sets}
+      if(found)return {date:l.date,sets:found.sets,memo:found.memo||''}
     }
     return null
   }
-  const loadPrev=(bi,sets)=>setWExs(es=>es.map((e,i)=>i===bi?{...e,sets:sets.map(s=>({...s}))}:e))
+  const loadPrev=(bi,sets,memo)=>setWExs(es=>es.map((e,i)=>i===bi?{...e,sets:sets.map(s=>({...s})),memo:memo||e.memo}:e))
   const addSet=i=>setWExs(es=>es.map((e,ei)=>{
     if(ei!==i)return e
     const last=e.sets[e.sets.length-1]
@@ -534,8 +534,8 @@ export default function PTDiary({role, myTrainer, diaryJump, onDiaryJumpHandled}
                   </div>
                   {(()=>{const prev=prevRecordFor(ex.name); return prev&&(
                     <div style={{display:'flex',alignItems:'center',justifyContent:'space-between',gap:8,fontSize:11,color:'var(--text3)',background:'var(--surface1)',borderRadius:8,padding:'5px 8px',marginBottom:6}}>
-                      <span>지난 기록({fmtDateShort(prev.date)}): {prev.sets.map(s=>`${s.w>0?s.w+'kg ':''}${s.r}${s.u||'회'}`).join(', ')}</span>
-                      <button style={{background:'transparent',border:'none',color:'var(--blue)',cursor:'pointer',fontSize:11,fontWeight:600,whiteSpace:'nowrap'}} onClick={()=>loadPrev(bi,prev.sets)}>불러오기</button>
+                      <span>지난 기록({fmtDateShort(prev.date)}): {prev.sets.map(s=>`${s.w>0?s.w+'kg ':''}${s.r}${s.u||'회'}`).join(', ')}{prev.memo&&<><br/>📝 {prev.memo}</>}</span>
+                      <button style={{background:'transparent',border:'none',color:'var(--blue)',cursor:'pointer',fontSize:11,fontWeight:600,whiteSpace:'nowrap'}} onClick={()=>loadPrev(bi,prev.sets,prev.memo)}>불러오기</button>
                     </div>
                   )})()}
                   <div style={{display:'grid',gridTemplateColumns:'24px minmax(0,1fr) minmax(0,1fr) minmax(0,1fr) 20px',gap:4,marginBottom:4}}>
