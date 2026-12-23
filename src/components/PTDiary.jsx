@@ -234,12 +234,13 @@ export default function PTDiary({role, myTrainer, diaryJump, onDiaryJumpHandled}
   }
   const saveLog = () => {
     if (!wExs.length) return alert('종목을 추가해주세요')
-    const isNewLog = !selLog
     const [py,pm,pd] = selDateKey.split('-').map(Number)
     const ld = new Date(py,pm-1,pd)
     const id = selLog ? selLog.id : 'l'+Date.now()
     // "PT 횟수에 포함" 체크를 켰으면 선생님이 직접 고른 회차를 그 로그에 그대로 저장합니다.
     // 운동일지 작성 순서나 예약 여부와 무관하게, 이 값 자체가 "공식 회차"의 유일한 기준입니다.
+    // (저장 직후 카카오톡 공유 미리보기를 자동으로 띄우던 기능은 불필요하다는 피드백으로 제거했고,
+    // 이 ptSession 값은 회원이 보는 "PT 진행 현황" 요약에만 쓰입니다.)
     const ptSession = wPtOn ? {n:wPtN, total:ptTotalForMember, contractId:currentContract?.id ?? null} : null
     const nl = {id, memberName:selMemberName, date:ld, int:wInt, parts:[...wParts], exs:wExs.map(e=>({name:e.name,memo:e.memo||'',sets:e.sets.map(s=>({...s}))})), memo:wMemo, media:[...wMedia], ptSession}
     setLogs(l=>{
@@ -249,29 +250,7 @@ export default function PTDiary({role, myTrainer, diaryJump, onDiaryJumpHandled}
       const cntMap={}; forMember.forEach((x,i)=>{cntMap[x.id]=i+1})
       return {...l,[effectiveTrainer]:merged.map(x=>x.memberName===selMemberName?{...x,cnt:cntMap[x.id]}:x)}
     })
-    // 처음 저장하는(수정이 아닌) 루틴이고 PT 횟수에 포함했다면, 회원에게 진행 상황(n회차/총횟수,
-    // 남은 횟수, 만료일)을 카카오톡으로 보낼 수 있는 미리보기를 띄웁니다.
-    if (isNewLog && ptSession) {
-      openKkProgress(nl, {n:ptSession.n, total:ptSession.total, targetContract:currentContract})
-    }
     setView('calendar')
-  }
-  // "진행 상황" 카카오 발송 미리보기를 엽니다 — PT일지 발송(openKk)과 같은 kkModal을 재사용합니다.
-  const openKkProgress = (log, sessionInfo) => {
-    let member = members.find(m=>m.name===log.memberName)
-    if (member && !member.token) {
-      const newToken = genToken()
-      setMembers(list=>list.map(m=>m.id===member.id?{...m,token:newToken}:m))
-      member = {...member, token:newToken}
-    }
-    const linkUrl = member?.token ? `${window.location.origin}${window.location.pathname}?member=${member.token}` : ''
-    const {n, total, targetContract} = sessionInfo
-    const remain = Math.max(0, total-n)
-    const expireLine = targetContract?.expire ? `\n📅 계약 만료일: ${fmtDate(targetContract.expire)}` : ''
-    const diaryLink = linkUrl ? `\n\n📖 지금까지 진행한 날짜와 운동 기록 보기\n${linkUrl}` : ''
-    const msg = `[🏋️ ${log.memberName} 회원님 PT 진행 안내]\n\n현재 진행중이신 PT ${total}회 중 ${n}회차를 진행하였습니다.\n남은 횟수: ${remain}회${expireLine}${diaryLink}\n\n나우짐 📞 053-965-0513`
-    const shortText = `[나우짐 PT 진행 안내] ${log.memberName}님, 진행중이신 PT ${total}회 중 ${n}회차를 진행하였습니다 🏋️`
-    setKkModal({msg, name:log.memberName, linkUrl, shortText})
   }
   const deleteLog = (log) => {
     if (!window.confirm('이 운동 루틴을 삭제할까요?')) return
