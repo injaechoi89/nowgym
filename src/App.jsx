@@ -36,6 +36,7 @@ export default function App() {
   const [mobileNavOpen, setMobileNavOpen] = useState(false)
   const [diaryJump, setDiaryJump] = useState(null)
   const [taskJump, setTaskJump] = useState(null)
+  const [contractJump, setContractJump] = useState(null)
   const [notifs, setNotifs] = useState([])
   const [notifOpen, setNotifOpen] = useState(false)
 
@@ -80,6 +81,11 @@ export default function App() {
   const goToTodayTask = () => {
     setTaskJump(Date.now())
     setPage('task')
+  }
+
+  const goToContract = (memberId) => {
+    setContractJump(memberId)
+    setPage('contract')
   }
 
   const logout = () => {
@@ -167,7 +173,7 @@ export default function App() {
           </div>
         </div>
         <div className="content">
-          <Page role={role} myTrainer={myTrainer} onOpenDiary={goToDiary} diaryJump={diaryJump} onDiaryJumpHandled={()=>setDiaryJump(null)} onNavigate={goPage} onOpenTodayTask={goToTodayTask} taskJump={taskJump} onTaskJumpHandled={()=>setTaskJump(null)} />
+          <Page role={role} myTrainer={myTrainer} onOpenDiary={goToDiary} diaryJump={diaryJump} onDiaryJumpHandled={()=>setDiaryJump(null)} onNavigate={goPage} onOpenTodayTask={goToTodayTask} taskJump={taskJump} onTaskJumpHandled={()=>setTaskJump(null)} onOpenContract={goToContract} contractJump={contractJump} onContractJumpHandled={()=>setContractJump(null)} />
         </div>
       </div>
     </div>

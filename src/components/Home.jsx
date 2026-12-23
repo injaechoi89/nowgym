@@ -26,7 +26,7 @@ function memberRiskInfo(mem, logsForTrainer) {
   return {mem, currentContract, total, completed, remaining, expire, daysLeft}
 }
 
-export default function Home({role, myTrainer, onNavigate, onOpenTodayTask}) {
+export default function Home({role, myTrainer, onNavigate, onOpenTodayTask, onOpenContract}) {
   const isOwner = role==='원장님'
   const curKey = SALES_MONTH_KEYS[SALES_MONTH_KEYS.length-1]
   const prevKey = SALES_MONTH_KEYS[SALES_MONTH_KEYS.length-2]
@@ -184,7 +184,10 @@ export default function Home({role, myTrainer, onNavigate, onOpenTodayTask}) {
               <div key={info.mem.id} style={{display:'flex',alignItems:'center',gap:10,padding:'8px 0',borderBottom:'0.5px solid var(--border)'}}>
                 <div style={{flex:1,minWidth:0}}>
                   <div style={{fontSize:13,fontWeight:500,display:'flex',alignItems:'center',gap:6,flexWrap:'wrap'}}>
-                    {info.mem.name}
+                    <span
+                      style={{cursor:onOpenContract?'pointer':'default',textDecoration:onOpenContract?'underline':'none',textDecorationColor:'var(--border)',textUnderlineOffset:3}}
+                      onClick={()=>onOpenContract&&onOpenContract(info.mem.id)}
+                    >{info.mem.name}</span>
                     {isOwner && <span style={{fontSize:11,color:'var(--text3)',fontWeight:400}}>{info.mem.trainer}</span>}
                     <span className="badge" style={{background:info.daysLeft<0?'var(--red-light)':'var(--amber-light)',color:info.daysLeft<0?'var(--red)':'var(--amber)'}}>{info.daysLeft<0?`만료 ${Math.abs(info.daysLeft)}일 지남`:(info.daysLeft===0?'오늘 만료':`D-${info.daysLeft}`)}</span>
                   </div>

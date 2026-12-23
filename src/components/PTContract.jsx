@@ -1,7 +1,7 @@
 import {useState, useEffect} from 'react'
 import {useSyncedState} from '../useSyncedState.js'
 import {TODAY,TRAINERS,PRODUCTS_INIT,PT_MEMBERS_INIT,PT_DATA,WD,fmt,fmtDate,toDateInput,addWeeks,genToken} from '../data.js'
-export default function PTContract({role, myTrainer}) {
+export default function PTContract({role, myTrainer, contractJump, onContractJumpHandled}) {
   const isOwner = role==='원장님'
   const [members,setMembers]=useSyncedState('nowgym-pt-members', PT_MEMBERS_INIT)
   const [, setPtData]=useSyncedState('nowgym-pt-schedule', PT_DATA)
@@ -46,6 +46,15 @@ export default function PTContract({role, myTrainer}) {
       count:c.count??c.product.count})
     setCur(m);setRenewMode(false);setEditContractId(c.id);setView('form')
   }
+  useEffect(()=>{
+    if(contractJump==null)return
+    const m=members.find(x=>x.id===contractJump)
+    if(m){
+      const curContracts=contractsOf(m)
+      openEditContract(m,curContracts[curContracts.length-1])
+    }
+    onContractJumpHandled&&onContractJumpHandled()
+  }, [contractJump, members])
   const notifyNewMember=(name,trainer,regType)=>{
     fetch('/api/notify-new-member',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name,trainer,regType})}).catch(()=>{})
   }
