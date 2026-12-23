@@ -31,6 +31,7 @@ export default function Settings({ role, myTrainer }) {
   const [ptHoursSavedMsg, setPtHoursSavedMsg] = useState('')
   const [exercises, setExercises] = useSyncedState('nowgym-exercises', EXERCISES_INIT)
   const [exForm, setExForm] = useState(null)
+  const [exView, setExView] = useState(null)
   const [exUploading, setExUploading] = useState(false)
   const [products, setProducts] = useSyncedState('nowgym-pt-products', PRODUCTS_INIT)
   const [prodForm, setProdForm] = useState(null)
@@ -214,7 +215,9 @@ export default function Settings({ role, myTrainer }) {
                       <button className="btn btn-outline" style={{padding:'5px 10px',fontSize:12}} onClick={()=>openEditEx(ex)}>수정</button>
                       <button className="btn btn-danger" style={{padding:'5px 10px',fontSize:12}} onClick={()=>deleteEx(ex.id)}>삭제</button>
                     </>
-                  ) : null}
+                  ) : (
+                    <button className="btn btn-outline" style={{padding:'5px 10px',fontSize:12}} onClick={()=>setExView(ex)}>보기</button>
+                  )}
                 </div>
               ))}
             </div>
@@ -256,6 +259,19 @@ export default function Settings({ role, myTrainer }) {
                 <button className="btn btn-outline" onClick={()=>setExForm(null)}>취소</button>
                 <button className="btn btn-g" onClick={saveEx}>저장</button>
               </div>
+            </div>
+          </div>
+        )}
+        {exView && (
+          <div className="modal-backdrop" onClick={e=>e.target===e.currentTarget&&setExView(null)}>
+            <div className="modal">
+              <div className="modal-title">{exView.name}</div>
+              {exView.hasPhoto && <ExercisePhoto exerciseId={exView.id} alt={exView.name} style={{width:'100%',borderRadius:'var(--radius)',marginBottom:10,display:'block'}}/>}
+              {exView.desc
+                ? <p style={{fontSize:13,color:'var(--text2)',lineHeight:1.6,marginBottom:10,whiteSpace:'pre-wrap'}}>{exView.desc}</p>
+                : <p style={{fontSize:13,color:'var(--text3)',marginBottom:10}}>등록된 설명이 없어요.</p>}
+              {exView.videoUrl && <a href={exView.videoUrl} target="_blank" rel="noreferrer" className="btn btn-outline" style={{width:'100%',display:'block',textAlign:'center',marginBottom:10,textDecoration:'none',boxSizing:'border-box'}}>▶ 운동 영상 보기</a>}
+              <button className="btn btn-g" style={{width:'100%'}} onClick={()=>setExView(null)}>닫기</button>
             </div>
           </div>
         )}
