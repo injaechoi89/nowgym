@@ -5,8 +5,12 @@ import {getPtHoursSettings, subscribePtHoursSettings, buildHourSlots} from '../p
 import {dateKeyToDate, contractIdForType as contractIdForTypeShared, computeSessionNumber as computeSessionNumberShared} from '../ptSession.js'
 
 function emptyForm() {
-  return {m:'', type:'full', label:'', color:'grey'}
+  return {m:'', type:'full', label:'', color:'grey', slots:1}
 }
+
+// 개인 일정은 하나의 블록(30분 단위 여러 칸)이 같은 groupId를 공유하는 여러 슬롯 레코드로 저장됩니다.
+// (이 기능 이전에 저장된, groupId가 없는 옛날 1칸짜리 레코드는 각자 자기 자신만의 블록으로 취급합니다.)
+function personalGroupId(booking) { return booking.groupId || `${booking.dateKey}_${booking.hour}` }
 
 // 개인 일정 배경색 팔레트. 한 줄에 다 들어가도록 핵심 색상 위주로 적게 구성.
 const PERSONAL_COLORS = [
@@ -113,10 +117,15 @@ export default function PT({role, myTrainer, onOpenDiary}) {
     return idx>=0 ? PT_HOURS[idx+1] : undefined
   }
 
-  // 이 슬롯을 덮고 있는 예약을 찾는다 (본인 시작 슬롯이거나, 직전 슬롯에서 시작한 일반PT의 두번째 칸)
+  // 이 슬롯을 덮고 있는 예약을 찾는다 (본인 시작 슬롯이거나, 직전 슬롯에서 시작한 일반PT의 두번째
+  // 칸이거나, 여러 칸짜리 개인 일정 블록의 이어지는 칸). 개인 일정은 블록에 속한 칸마다 각자 레코드를
+  // 갖고 있어서(각 레코드의 isStart로 시작 칸인지 구분) 직접 조회로 바로 찾을 수 있습니다.
   const coveringOf = (dateKey, hour) => {
     const direct = lookup[dateKey] && lookup[dateKey][hour]
-    if (direct) return {booking: direct, isStart: true}
+    if (direct) {
+      if (direct.type==='personal') return {booking: direct, isStart: direct.groupId ? !!direct.isStart : true}
+      return {booking: direct, isStart: true}
+    }
     const idx = PT_HOURS.indexOf(hour)
     const prevHour = idx>0 ? PT_HOURS[idx-1] : undefined
     const prevBooking = prevHour && lookup[dateKey] && lookup[dateKey][prevHour]
@@ -124,25 +133,53 @@ export default function PT({role, myTrainer, onOpenDiary}) {
     return null
   }
 
+  // 이 groupId를 가진 개인 일정 블록이 몇 칸(30분 단위)인지.
+  const personalBlockSlotCount = (gid) => (ptData[effectiveTrainer]||[]).filter(p => p.type==='personal' && personalGroupId(p)===gid).length
+
   const openCell = (dateKey, hour, dt) => {
     const covering = coveringOf(dateKey, hour)
     if (covering && !covering.isStart) return // 이어지는 칸은 시작 칸에서만 수정
     const existing = covering?.booking
     const kind = existing?.type==='personal' ? 'personal' : 'pt'
     setEntryKind(kind)
-    setForm(existing ? (kind==='personal' ? {...emptyForm(), label:existing.label||'', color:existing.color||'grey'} : {m:existing.m, type:existing.type, label:''}) : emptyForm())
+    if (existing && kind==='personal') {
+      setForm({...emptyForm(), label:existing.label||'', color:existing.color||'grey', slots: personalBlockSlotCount(personalGroupId(existing))||1})
+    } else {
+      setForm(existing ? {m:existing.m, type:existing.type, label:''} : emptyForm())
+    }
     setMemberPickerOpen(false)
     setModal({dateKey, hour, y:dt.getFullYear(), m:dt.getMonth(), d:dt.getDate(), dow:(dt.getDay()===0?6:dt.getDay()-1), existing: !!existing})
   }
 
   // 개인 일정은 PT회원·PT종류 없이 자유 메모만 가진 블록입니다. 다른 트레이너는 애초에 자기
   // 시간표만 볼 수 있어서(effectiveTrainer가 본인으로 고정) 원장님과 본인만 보게 됩니다.
+  // 30분보다 긴 블록은 같은 groupId를 공유하는 연속된 슬롯 레코드 여러 개로 저장합니다.
   const savePersonalEntry = () => {
     if (!form.label.trim()) { alert('내용을 입력해주세요'); return }
+    const slotCount = form.slots || 1
+    const hours = [modal.hour]
+    let h = modal.hour
+    for (let i=1;i<slotCount;i++) {
+      const next = nextSlotOf(h)
+      if (!next) { alert(`선택한 시간(${slotCount*30}분)이 운영시간을 벗어나서 등록할 수 없어요.`); return }
+      hours.push(next)
+      h = next
+    }
+    const existingDirect = lookup[modal.dateKey] && lookup[modal.dateKey][modal.hour]
+    const oldGroupId = existingDirect && existingDirect.type==='personal' ? personalGroupId(existingDirect) : null
+    for (const hh of hours) {
+      const cov = coveringOf(modal.dateKey, hh)
+      if (cov && !(oldGroupId && cov.booking.type==='personal' && personalGroupId(cov.booking)===oldGroupId)) {
+        alert(`${hh}에 이미 다른 일정이 있어서 등록할 수 없어요.`)
+        return
+      }
+    }
+    const groupId = oldGroupId || ('pg'+Date.now())
     setPtData(pd => {
-      const list = (pd[effectiveTrainer]||[]).filter(p => !(p.dateKey===modal.dateKey && p.hour===modal.hour))
-      list.push({dateKey: modal.dateKey, hour: modal.hour, type:'personal', label: form.label.trim(), color: form.color||'grey'})
-      return {...pd, [effectiveTrainer]: list}
+      let list = pd[effectiveTrainer]||[]
+      if (oldGroupId) list = list.filter(p => !(p.type==='personal' && personalGroupId(p)===oldGroupId))
+      const newEntries = hours.map((hh,i)=>({dateKey: modal.dateKey, hour: hh, type:'personal', label: form.label.trim(), color: form.color||'grey', groupId, isStart: i===0}))
+      return {...pd, [effectiveTrainer]: [...list, ...newEntries]}
     })
     setModal(null)
   }
@@ -183,6 +220,13 @@ export default function PT({role, myTrainer, onOpenDiary}) {
   }
 
   const removeBooking = () => {
+    const existing = lookup[modal.dateKey] && lookup[modal.dateKey][modal.hour]
+    if (existing && existing.type==='personal') {
+      const gid = personalGroupId(existing)
+      setPtData(pd => ({...pd, [effectiveTrainer]: (pd[effectiveTrainer]||[]).filter(p => !(p.type==='personal' && personalGroupId(p)===gid))}))
+      setModal(null)
+      return
+    }
     setPtData(pd => ({...pd, [effectiveTrainer]: (pd[effectiveTrainer]||[]).filter(p => !(p.dateKey===modal.dateKey && p.hour===modal.hour))}))
     setModal(null)
   }
@@ -203,11 +247,17 @@ export default function PT({role, myTrainer, onOpenDiary}) {
     setPtData(pd => {
       const list = [...(pd[effectiveTrainer]||[])]
       const extraPts = []
+      const groupIdMap = {} // 원래 블록의 groupId -> 복사된 주에서 새로 쓸 groupId (블록 전체를 한 묶음으로 유지)
       sortedBookings.forEach(p => {
         const idx = prevKeys.indexOf(p.dateKey)
         const newDateKey = curKeys[idx]
         if (list.some(x=>x.dateKey===newDateKey && x.hour===p.hour)) return
-        if (p.type==='personal') { list.push({dateKey:newDateKey, hour:p.hour, type:'personal', label:p.label, color:p.color}); return }
+        if (p.type==='personal') {
+          const oldGid = personalGroupId(p)
+          if (!groupIdMap[oldGid]) groupIdMap[oldGid] = 'pg'+Date.now()+Math.random().toString(36).slice(2,6)
+          list.push({dateKey:newDateKey, hour:p.hour, type:'personal', label:p.label, color:p.color, groupId:groupIdMap[oldGid], isStart: p.groupId ? !!p.isStart : true})
+          return
+        }
         const mem = members.find(x=>x.name===p.m && x.trainer===effectiveTrainer)
         const contractId = mem ? contractIdForType(mem, p.type, extraPts) : null
         const sc = computeSessionNumber(p.m, newDateKey, p.hour, extraPts, contractId)
@@ -376,6 +426,17 @@ export default function PT({role, myTrainer, onOpenDiary}) {
                 <div style={{marginBottom:12}}>
                   <label style={{fontSize:12,color:'var(--text3)',display:'block',marginBottom:4}}>내용</label>
                   <input type="text" value={form.label} onChange={e=>setForm(f=>({...f,label:e.target.value}))} placeholder="예: 병원 진료, 개인 용무" style={{width:'100%'}}/>
+                </div>
+                <div style={{marginBottom:12}}>
+                  <label style={{fontSize:12,color:'var(--text3)',display:'block',marginBottom:4}}>시간</label>
+                  <select value={form.slots} onChange={e=>setForm(f=>({...f,slots:+e.target.value}))} style={{width:'100%'}}>
+                    <option value={1}>30분</option>
+                    <option value={2}>1시간</option>
+                    <option value={3}>1시간 30분</option>
+                    <option value={4}>2시간</option>
+                    <option value={5}>2시간 30분</option>
+                    <option value={6}>3시간</option>
+                  </select>
                 </div>
                 <div style={{marginBottom:12}}>
                   <label style={{fontSize:12,color:'var(--text3)',display:'block',marginBottom:6}}>색상</label>
