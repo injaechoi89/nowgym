@@ -3,7 +3,7 @@ import { TRAINERS, TODAY, PT_MEMBERS_INIT, PT_DATA, HOL_RECORDS_INIT, SALARY_POL
 import { SALES_MONTH_KEYS } from '../salesData.js'
 import { useLiveSales } from '../useLiveSales.js'
 import { useSyncedState } from '../useSyncedState.js'
-import { getCertPhotos, subscribeCertPhotos } from '../photoUtils.js'
+import { subscribeCertPhotos } from '../photoUtils.js'
 import { shareKakaoText } from '../kakaoShare.js'
 import { TYPES, TYPE_LABEL, DOT_COLOR, MONTHLY_TARGET, hasPhoto } from './Task.jsx'
 
@@ -84,8 +84,8 @@ export default function Home({role, myTrainer, onNavigate, onOpenTodayTask, onOp
     catch (err) { alert(err.message||'카카오톡 공유를 시작하지 못했어요.') }
   }
 
-  const [photos, setPhotos] = useState(getCertPhotos())
-  useEffect(() => subscribeCertPhotos(setPhotos), [])
+  const [photos, setPhotos] = useState({})
+  useEffect(() => subscribeCertPhotos(myTrainer, TODAY.getFullYear(), setPhotos), [myTrainer])
   const taskData = photos[myTrainer]||{}
   const taskKeysThisMonth = Object.keys(taskData).filter(k=>{const p=k.split('-');return +p[1]===TODAY.getMonth()+1 && +p[0]===TODAY.getFullYear()})
   const taskProgress = TYPES.map(t=>{

@@ -47,28 +47,38 @@ export function processImage(dataUrl, { maxWidth = 700, quality = 0.6, timestamp
   })
 }
 
-import { collection, doc, onSnapshot, setDoc, deleteDoc } from 'firebase/firestore'
+import { collection, doc, onSnapshot, setDoc, deleteDoc, query, where } from 'firebase/firestore'
 import { db } from './firebase.js'
 
 // 사진 한 장 = Firestore 문서 한 개 (컬렉션 cert_photos). 문서당 1MB 제한을 사진 개수와
 // 무관하게 지키기 위해, 예전처럼 전체 사진을 문서 하나에 몰아넣지 않습니다.
 // 청소(clean)는 slot 0/1 두 장까지 허용합니다. slot 0은 기존 문서 ID를 그대로 써서
 // 예전에 저장된 청소 인증 사진과 호환되도록 하고, slot 1만 접미사를 붙입니다.
+//
+// 예전에는 이 컬렉션 전체(모든 트레이너·모든 기간)를 한 번에 구독해서, 사진이 쌓일수록
+// 과업 인증 화면이 점점 느려지는 문제가 있었습니다. 지금은 문서마다 trainerYear 필드
+// ("트레이너_연도")를 같이 저장해두고, 지금 보고 있는 트레이너·연도만 구독합니다.
 const COLLECTION = 'cert_photos'
-const LOCAL_KEY = 'nowgym-cert-photos'
+const LOCAL_KEY_PREFIX = 'nowgym-cert-photos-'
 const docId = (trainer, dateKey, type, slot = 0) => slot ? `${trainer}_${dateKey}_${type}_${slot+1}` : `${trainer}_${dateKey}_${type}`
+const trainerYearOf = (trainer, dateKey) => `${trainer}_${dateKey.split('-')[0]}`
 
 let cache = {}
-try {
-  const raw = localStorage.getItem(LOCAL_KEY)
-  cache = raw ? JSON.parse(raw) : {}
-} catch {
-  cache = {}
+let currentScope = null
+let currentUnsub = null
+const listeners = new Set()
+
+function loadLocalCache(scope) {
+  try {
+    const raw = localStorage.getItem(LOCAL_KEY_PREFIX + scope)
+    return raw ? JSON.parse(raw) : {}
+  } catch {
+    return {}
+  }
 }
 
-const listeners = new Set()
 function notify() {
-  try { localStorage.setItem(LOCAL_KEY, JSON.stringify(cache)) } catch {
+  try { localStorage.setItem(LOCAL_KEY_PREFIX + currentScope, JSON.stringify(cache)) } catch {
     // 저장 공간 초과 등은 조용히 무시 (Firestore가 원본이라 앱 동작엔 영향 없음)
   }
   listeners.forEach(fn => fn(cache))
@@ -103,11 +113,15 @@ function removeFromCache(trainer, dateKey, type, slot = 0) {
   cache = { ...cache, [trainer]: { ...cache[trainer], [dateKey]: dayData } }
 }
 
-let started = false
-function ensureStarted() {
-  if (started) return
-  started = true
-  onSnapshot(collection(db, COLLECTION), snap => {
+// trainer·year가 바뀔 때만 다시 구독합니다(같은 연도 안에서 월만 넘기는 건 이미 불러온
+// 데이터를 그대로 쓰므로 즉시 반영됩니다).
+function ensureScope(trainer, year) {
+  const scope = `${trainer}_${year}`
+  if (scope === currentScope) return
+  currentScope = scope
+  cache = loadLocalCache(scope)
+  if (currentUnsub) currentUnsub()
+  currentUnsub = onSnapshot(query(collection(db, COLLECTION), where('trainerYear', '==', scope)), snap => {
     snap.docChanges().forEach(change => {
       const d = change.doc.data()
       const slot = d.slot || 0
@@ -118,29 +132,28 @@ function ensureStarted() {
   }, () => {})
 }
 
-export function getCertPhotos() {
-  ensureStarted()
+export function getCertPhotos(trainer, year) {
+  ensureScope(trainer, year)
   return cache
 }
 
-export function subscribeCertPhotos(fn) {
-  ensureStarted()
+export function subscribeCertPhotos(trainer, year, fn) {
+  ensureScope(trainer, year)
   listeners.add(fn)
+  fn(cache)
   return () => listeners.delete(fn)
 }
 
 // 성공하면 true, 로컬 저장 공간 초과 등으로 실패하면 false를 반환합니다.
 // slot은 청소(clean) 사진을 2장까지 올릴 때 0 또는 1을 쓰고, 다른 항목은 항상 0(기본값)입니다.
 export function saveCertPhoto(trainer, dateKey, type, dataUrl, slot = 0) {
-  ensureStarted()
   setInCache(trainer, dateKey, type, dataUrl, slot)
   notify()
-  setDoc(doc(db, COLLECTION, docId(trainer, dateKey, type, slot)), { trainer, dateKey, type, dataUrl, slot, updatedAt: Date.now() }).catch(() => {})
+  setDoc(doc(db, COLLECTION, docId(trainer, dateKey, type, slot)), { trainer, dateKey, type, dataUrl, slot, trainerYear: trainerYearOf(trainer, dateKey), updatedAt: Date.now() }).catch(() => {})
   return true
 }
 
 export function deleteCertPhoto(trainer, dateKey, type, slot = 0) {
-  ensureStarted()
   removeFromCache(trainer, dateKey, type, slot)
   notify()
   deleteDoc(doc(db, COLLECTION, docId(trainer, dateKey, type, slot))).catch(() => {})

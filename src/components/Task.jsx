@@ -1,6 +1,6 @@
 import {useState, useRef, useEffect} from 'react'
 import {TODAY, ML, TRAINERS} from '../data.js'
-import {readFileAsDataUrl, processImage, getCertPhotos, saveCertPhoto, deleteCertPhoto, subscribeCertPhotos} from '../photoUtils.js'
+import {readFileAsDataUrl, processImage, saveCertPhoto, deleteCertPhoto, subscribeCertPhotos} from '../photoUtils.js'
 
 export const DOT_COLOR = {clean:'#1D9E75',insta:'#D4537E',blog:'#378ADD',review:'#BA7517'}
 export const TYPE_LABEL = {clean:'청소',insta:'인스타',blog:'블로그',review:'리뷰'}
@@ -73,10 +73,10 @@ export default function Task({role, myTrainer, taskJump, onTaskJumpHandled}) {
   const isOwner = role==='원장님'
   const [trainer, setTrainer] = useState('정우')
   const effectiveTrainer = isOwner ? trainer : myTrainer
-  const [photos, setPhotos] = useState(getCertPhotos())
-  useEffect(() => subscribeCertPhotos(setPhotos), [])
   const [year, setYear] = useState(TODAY.getFullYear())
   const [month, setMonth] = useState(TODAY.getMonth())
+  const [photos, setPhotos] = useState({})
+  useEffect(() => subscribeCertPhotos(effectiveTrainer, year, setPhotos), [effectiveTrainer, year])
   const [tab, setTab] = useState('month')
   const [modal, setModal] = useState(null)
   const [busyType, setBusyType] = useState(null)
