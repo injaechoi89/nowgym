@@ -101,11 +101,12 @@ export default function PTContract({role, myTrainer, contractJump, onContractJum
   const openKk=()=>{
     if(!cur)return
     const expire=cur.expire?new Date(cur.expire):addWeeks(cur.start,cur.product.weeks)
-    const msg=`[🏋️ 나우짐 PT 이용 계약서]\n\n안녕하세요 ${cur.name}님!\n나우짐에 등록해 주셔서 감사합니다 😊\n\n──────────────────\n🏋️ 담당: ${cur.trainer} 트레이너\n📋 ${cur.product.name} (${cur.product.weeks}주 과정)\n📅 ${fmtDate(cur.start)} ~ ${fmtDate(expire)}\n💳 ${cur.payMethod} · ${cur.regType}\n💰 결제: ${fmt(cur.actual)}${cur.actual<cur.product.price?' ('+fmt(cur.product.price-cur.actual)+' 할인)':''}\n──────────────────\n\n회원님의 건강한 라이프 스타일을 응원할게요!💪🏻\n나우짐 📞 053-965-0513`
     // 발송 시점의 계약을 그대로 고정해서 보여줘야 하므로(나중에 재등록해도 이 링크는 안 바뀌도록)
     // 현재 최신 계약의 id를 cid로 같이 담습니다.
     const latestContract = cur.contracts && cur.contracts.length ? cur.contracts[cur.contracts.length-1] : null
     const linkUrl = cur.token ? `${window.location.origin}${window.location.pathname}?member=${cur.token}&page=contract${latestContract?`&cid=${latestContract.id}`:''}` : ''
+    const linkLine = linkUrl ? `\n\n📋 자세히 보기\n${linkUrl}` : ''
+    const msg=`[🏋️ 나우짐 PT 이용 계약서]\n\n안녕하세요 ${cur.name}님!\n나우짐에 등록해 주셔서 감사합니다 😊\n\n──────────────────\n🏋️ 담당: ${cur.trainer} 트레이너\n📋 ${cur.product.name} (${cur.product.weeks}주 과정)\n📅 ${fmtDate(cur.start)} ~ ${fmtDate(expire)}\n💳 ${cur.payMethod} · ${cur.regType}\n💰 결제: ${fmt(cur.actual)}${cur.actual<cur.product.price?' ('+fmt(cur.product.price-cur.actual)+' 할인)':''}\n──────────────────${linkLine}\n\n회원님의 건강한 라이프 스타일을 응원할게요!💪🏻\n나우짐 📞 053-965-0513`
     const shortText = `${cur.name}님 ${cur.product.name} 등록이 완료됐어요`
     setKkModal({msg,name:cur.name,linkUrl,shortText})
   }
