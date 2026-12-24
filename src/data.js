@@ -14,6 +14,10 @@ export const TRAINERS = [
 export const TRAINER_FULL_NAME = {정우:'박정우', 준혁:'오준혁', 건호:'최건호', 인재:'최인재'}
 // 트레이너별 연간 휴가 일수. 원장님이 설정에서 각자 다르게 지정할 수 있습니다.
 export const VACATION_QUOTA_INIT = {정우:12, 준혁:12, 건호:12, 인재:12}
+// 상담 때 합의한 "기본" PT 요일·시간 템플릿. 실제 주간 시간표(PT_DATA)는 회원 사정으로 자주
+// 바뀌는데, 이건 그와 별개로 요일(월=0~일=6) 기준으로 저장해서 매주 참고하거나 그대로 채울 수 있게 합니다.
+export const FIXED_PT_STORE_KEY = 'nowgym-pt-fixed-schedule'
+export const FIXED_PT_INIT = {}
 // 회원이 지인에게 공유할 수 있는 트레이너 소개 프로필. 사진은 용량 문제로 별도 문서에 저장합니다(trainerPhotos.js).
 export const TRAINER_PROFILE_STORE_KEY = 'nowgym-trainer-profiles'
 const emptyTrainerProfile = () => ({intro:'', tags:[], career:'', style:'', phone:'', blogUrl:'', instaUrl:''})
