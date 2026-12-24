@@ -5,8 +5,20 @@ import {getPtHoursSettings, subscribePtHoursSettings, buildHourSlots} from '../p
 import {dateKeyToDate, contractIdForType as contractIdForTypeShared, computeSessionNumber as computeSessionNumberShared} from '../ptSession.js'
 
 function emptyForm() {
-  return {m:'', type:'full', label:''}
+  return {m:'', type:'full', label:'', color:'grey'}
 }
+
+// 개인 일정 배경색 팔레트. 한 줄에 다 들어가도록 핵심 색상 위주로 적게 구성.
+const PERSONAL_COLORS = [
+  {key:'grey', swatch:'#8A8A8A', bg:'#EFEFEF', border:'#8A8A8A', text:'#444'},
+  {key:'red', swatch:'var(--red)', bg:'var(--red-light)', border:'var(--red)', text:'var(--red)'},
+  {key:'orange', swatch:'var(--orange)', bg:'var(--orange-light)', border:'var(--orange)', text:'var(--orange)'},
+  {key:'green', swatch:'var(--green)', bg:'var(--green-light)', border:'var(--green)', text:'var(--green-dark)'},
+  {key:'blue', swatch:'var(--blue)', bg:'var(--blue-light)', border:'var(--blue)', text:'var(--blue-dark)'},
+  {key:'purple', swatch:'var(--purple)', bg:'var(--purple-light)', border:'var(--purple)', text:'var(--purple-dark)'},
+  {key:'pink', swatch:'var(--pink)', bg:'var(--pink-light)', border:'var(--pink)', text:'#712B13'},
+]
+const personalColorOf = key => PERSONAL_COLORS.find(c=>c.key===key) || PERSONAL_COLORS[0]
 
 function toKey(d){return `${d.getFullYear()}-${d.getMonth()+1}-${d.getDate()}`}
 function mondayOf(d){
@@ -118,7 +130,7 @@ export default function PT({role, myTrainer, onOpenDiary}) {
     const existing = covering?.booking
     const kind = existing?.type==='personal' ? 'personal' : 'pt'
     setEntryKind(kind)
-    setForm(existing ? (kind==='personal' ? {...emptyForm(), label:existing.label||''} : {m:existing.m, type:existing.type, label:''}) : emptyForm())
+    setForm(existing ? (kind==='personal' ? {...emptyForm(), label:existing.label||'', color:existing.color||'grey'} : {m:existing.m, type:existing.type, label:''}) : emptyForm())
     setMemberPickerOpen(false)
     setModal({dateKey, hour, y:dt.getFullYear(), m:dt.getMonth(), d:dt.getDate(), dow:(dt.getDay()===0?6:dt.getDay()-1), existing: !!existing})
   }
@@ -129,7 +141,7 @@ export default function PT({role, myTrainer, onOpenDiary}) {
     if (!form.label.trim()) { alert('내용을 입력해주세요'); return }
     setPtData(pd => {
       const list = (pd[effectiveTrainer]||[]).filter(p => !(p.dateKey===modal.dateKey && p.hour===modal.hour))
-      list.push({dateKey: modal.dateKey, hour: modal.hour, type:'personal', label: form.label.trim()})
+      list.push({dateKey: modal.dateKey, hour: modal.hour, type:'personal', label: form.label.trim(), color: form.color||'grey'})
       return {...pd, [effectiveTrainer]: list}
     })
     setModal(null)
@@ -195,7 +207,7 @@ export default function PT({role, myTrainer, onOpenDiary}) {
         const idx = prevKeys.indexOf(p.dateKey)
         const newDateKey = curKeys[idx]
         if (list.some(x=>x.dateKey===newDateKey && x.hour===p.hour)) return
-        if (p.type==='personal') { list.push({dateKey:newDateKey, hour:p.hour, type:'personal', label:p.label}); return }
+        if (p.type==='personal') { list.push({dateKey:newDateKey, hour:p.hour, type:'personal', label:p.label, color:p.color}); return }
         const mem = members.find(x=>x.name===p.m && x.trainer===effectiveTrainer)
         const contractId = mem ? contractIdForType(mem, p.type, extraPts) : null
         const sc = computeSessionNumber(p.m, newDateKey, p.hour, extraPts, contractId)
@@ -221,7 +233,8 @@ export default function PT({role, myTrainer, onOpenDiary}) {
   const cellStyle = (covering, dayIndex) => {
     if (!covering) return {border:'1px solid var(--border)',background:dayIndex%2===0?'var(--surface)':'var(--surface1)',cursor:'pointer',height:32,width:dayColWidthPct+'%'}
     if (covering.booking.type==='personal') {
-      return {border:'1px solid #8A8A8A',background:'#EFEFEF',color:'#444',textAlign:'center',fontWeight:500,fontSize:10,cursor:covering.isStart?'pointer':'default',height:32,width:dayColWidthPct+'%'}
+      const c = personalColorOf(covering.booking.color)
+      return {border:'1px solid '+c.border,background:c.bg,color:c.text,textAlign:'center',fontWeight:500,fontSize:10,cursor:covering.isStart?'pointer':'default',height:32,width:dayColWidthPct+'%'}
     }
     const isHalf = covering.booking.type==='half'
     return {border:'1px solid '+(isHalf?'#D4537E':'#378ADD'),background:isHalf?'#FBEAF0':'#E6F1FB',color:isHalf?'#712B13':'#042C53',textAlign:'center',fontWeight:500,fontSize:10,cursor:covering.isStart?'pointer':'default',height:32,width:dayColWidthPct+'%'}
@@ -359,10 +372,22 @@ export default function PT({role, myTrainer, onOpenDiary}) {
               <button type="button" style={{flex:1,padding:'7px 4px',border:'1.5px solid '+(entryKind==='personal'?'var(--green)':'var(--border)'),borderRadius:'var(--radius)',background:entryKind==='personal'?'var(--green-light)':'transparent',color:entryKind==='personal'?'var(--green-dark)':'var(--text2)',fontSize:12,fontWeight:500,cursor:'pointer'}} onClick={()=>setEntryKind('personal')}>개인 일정</button>
             </div>
             {entryKind==='personal' ? (
-              <div style={{marginBottom:12}}>
-                <label style={{fontSize:12,color:'var(--text3)',display:'block',marginBottom:4}}>내용 <span style={{color:'var(--text3)',fontWeight:400}}>· 원장님과 본인만 볼 수 있어요</span></label>
-                <input type="text" value={form.label} onChange={e=>setForm(f=>({...f,label:e.target.value}))} placeholder="예: 병원 진료, 개인 용무" style={{width:'100%'}}/>
-              </div>
+              <>
+                <div style={{marginBottom:12}}>
+                  <label style={{fontSize:12,color:'var(--text3)',display:'block',marginBottom:4}}>내용</label>
+                  <input type="text" value={form.label} onChange={e=>setForm(f=>({...f,label:e.target.value}))} placeholder="예: 병원 진료, 개인 용무" style={{width:'100%'}}/>
+                </div>
+                <div style={{marginBottom:12}}>
+                  <label style={{fontSize:12,color:'var(--text3)',display:'block',marginBottom:6}}>색상</label>
+                  <div style={{display:'flex',gap:10}}>
+                    {PERSONAL_COLORS.map(c=>(
+                      <button key={c.key} type="button" onClick={()=>setForm(f=>({...f,color:c.key}))} aria-label={c.key}
+                        style={{width:26,height:26,borderRadius:'50%',background:c.swatch,border:form.color===c.key?'2px solid var(--text)':'2px solid transparent',boxShadow:form.color===c.key?'0 0 0 2px var(--surface), 0 0 0 3px var(--text3)':'none',cursor:'pointer',padding:0,flexShrink:0}}
+                      />
+                    ))}
+                  </div>
+                </div>
+              </>
             ) : (
               <>
                 <div style={{marginBottom:10,position:'relative'}}>
