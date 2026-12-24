@@ -114,6 +114,16 @@ export default function PTContract({role, myTrainer, contractJump, onContractJum
     try{ shareKakaoText({text:kkModal.shortText,linkUrl:kkModal.linkUrl,buttonTitle:'자세히 보기'}) }
     catch(err){ alert(err.message||'카카오톡 공유를 시작하지 못했어요.') }
   }
+  const copyKkMsg=()=>{
+    if(navigator.clipboard&&navigator.clipboard.writeText){
+      navigator.clipboard.writeText(kkModal.msg).then(
+        ()=>alert('전체 내용이 복사되었어요.'),
+        ()=>window.prompt('아래 내용을 복사해주세요', kkModal.msg)
+      )
+    } else {
+      window.prompt('아래 내용을 복사해주세요', kkModal.msg)
+    }
+  }
   const deleteMember=m=>{
     if(!window.confirm(`${m.name}님을 삭제할까요? 계약서를 포함한 모든 정보가 삭제되며 되돌릴 수 없어요.`))return
     setMembers(ms=>ms.filter(x=>x.id!==m.id))
@@ -275,7 +285,7 @@ export default function PTContract({role, myTrainer, contractJump, onContractJum
             <div>
               <div style={{display:'flex',flexDirection:'column',gap:8}}>
                 <button className="btn btn-g" style={{padding:13,fontSize:14,fontWeight:700,borderRadius:'var(--radius)',marginBottom:8}} onClick={()=>openRenew(cur)}>🔄 재등록 (새 계약 추가)</button>
-                <button className="btn btn-kk" style={{padding:13,fontSize:14,fontWeight:700,borderRadius:'var(--radius)',marginBottom:8}} onClick={openKk}>💬 가입서 카카오 발송</button>
+                <button className="btn btn-kk" style={{padding:13,fontSize:14,fontWeight:700,borderRadius:'var(--radius)',marginBottom:8}} onClick={openKk}>💬 계약서 카카오 발송</button>
                 <button className="btn btn-outline" style={{padding:13,fontSize:14,fontWeight:700,borderRadius:'var(--radius)',marginBottom:8}} onClick={()=>copyDiaryLink(cur)}>🔗 회원 운동일지 링크 복사</button>
               </div>
             </div>
@@ -289,10 +299,11 @@ export default function PTContract({role, myTrainer, contractJump, onContractJum
             <div style={{fontSize:13,color:'var(--text3)',marginBottom:10}}>{kkModal.name}님에게 발송</div>
             <div style={{background:'#FEE500',borderRadius:12,padding:14,fontSize:13,color:'#3C1E1E',lineHeight:1.8,whiteSpace:'pre-wrap',marginBottom:6}}>{kkModal.msg}</div>
             <div style={{fontSize:11,color:'var(--text3)',marginBottom:12}}>💬 카카오톡 공유하기는 카카오 정책상 짧은 알림 문구 + 링크로만 발송돼요 ("{kkModal.shortText}"). 전체 내용은 링크를 눌러 확인하게 됩니다.</div>
-            <div style={{display:'flex',gap:8}}>
+            <div style={{display:'flex',gap:8,marginBottom:8}}>
               <button className="btn btn-outline" style={{flex:1}} onClick={()=>setKkModal(null)}>닫기</button>
-              <button className="btn btn-kk" style={{flex:2,padding:11,fontSize:14,fontWeight:700}} onClick={sendKakaoContract}>💬 카카오톡으로 보내기</button>
+              <button className="btn btn-outline" style={{flex:1}} onClick={copyKkMsg}>📋 전체 내용 복사</button>
             </div>
+            <button className="btn btn-kk" style={{width:'100%',padding:11,fontSize:14,fontWeight:700}} onClick={sendKakaoContract}>💬 카카오톡으로 보내기</button>
           </div>
         </div>
       )}
