@@ -81,6 +81,7 @@ export default function Task({role, myTrainer, taskJump, onTaskJumpHandled}) {
   const [modal, setModal] = useState(null)
   const [busyType, setBusyType] = useState(null)
   const [preview, setPreview] = useState(null)
+  const [galleryModal, setGalleryModal] = useState(null)
   const fileInputs = useRef({})
 
   const data = photos[effectiveTrainer]||{}
@@ -165,6 +166,21 @@ export default function Task({role, myTrainer, taskJump, onTaskJumpHandled}) {
   const todayKey = toKey(TODAY.getFullYear(),TODAY.getMonth(),TODAY.getDate())
   const todayPhotos = data[todayKey]||{}
 
+  // 이 달에 그 항목으로 인증한 사진을 날짜순으로 전부 모읍니다(청소는 하루 최대 2장이라 슬롯별로 분리).
+  const galleryPhotosFor = (type) => {
+    const items = []
+    allKeys.slice().sort((a,b)=>+a.split('-')[2]-+b.split('-')[2]).forEach(k=>{
+      const day = data[k]||{}
+      const d = +k.split('-')[2]
+      if (type==='clean') {
+        (day.clean||[]).forEach((photo,slot)=>{ if(photo) items.push({d, photo, slot}) })
+      } else if (day[type]) {
+        items.push({d, photo: day[type]})
+      }
+    })
+    return items
+  }
+
   return (
     <div>
       <div style={{display:'flex',gap:8,marginBottom:16,alignItems:'center',flexWrap:'wrap'}}>
@@ -207,7 +223,7 @@ export default function Task({role, myTrainer, taskJump, onTaskJumpHandled}) {
           const target = MONTHLY_TARGET[t]
           const pct = Math.min(100, Math.round(done/target*100))
           return (
-            <div key={t} className="metric">
+            <div key={t} className="metric" style={{cursor:'pointer'}} onClick={()=>setGalleryModal({type:t})}>
               <div className="metric-label" style={{display:'flex',alignItems:'center',gap:5}}><span style={{width:9,height:9,borderRadius:'50%',background:DOT_COLOR[t],display:'inline-block'}}></span>{TYPE_LABEL[t]}</div>
               <div className="metric-val">{done}{TYPE_UNIT[t]} <span style={{fontSize:13,fontWeight:400,color:'var(--text3)'}}>/ {target}{TYPE_UNIT[t]}</span></div>
               <div className="bar-bg" style={{marginTop:6}}><div className="bar-fill" style={{width:pct+'%',background:DOT_COLOR[t]}}></div></div>
@@ -364,6 +380,33 @@ export default function Task({role, myTrainer, taskJump, onTaskJumpHandled}) {
           </div>
         </div>
       )}
+
+      {galleryModal&&(() => {
+        const items = galleryPhotosFor(galleryModal.type)
+        return (
+          <div className="modal-backdrop" onClick={e=>e.target===e.currentTarget&&setGalleryModal(null)}>
+            <div className="modal" style={{width:480}}>
+              <div className="modal-title">{TYPE_LABEL[galleryModal.type]} 인증 사진</div>
+              <div style={{fontSize:13,color:'var(--text3)',marginBottom:14}}>{effectiveTrainer} · {year}년 {ML[month]} · {items.length}장</div>
+              {items.length===0 ? (
+                <div className="empty-state">이 달에 인증한 사진이 없어요.</div>
+              ) : (
+                <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fill,minmax(90px,1fr))',gap:10,maxHeight:'60vh',overflowY:'auto'}}>
+                  {items.map((it,i)=>(
+                    <div key={i} style={{textAlign:'center'}}>
+                      <img src={it.photo} alt="" style={{width:'100%',aspectRatio:'1',objectFit:'cover',borderRadius:8,border:'1.5px solid '+DOT_COLOR[galleryModal.type],cursor:'pointer'}} onClick={()=>setPreview(it.photo)}/>
+                      <div style={{fontSize:11,color:'var(--text3)',marginTop:4}}>{it.d}일{it.slot!=null?` (${it.slot+1})`:''}</div>
+                    </div>
+                  ))}
+                </div>
+              )}
+              <div className="modal-btns" style={{marginTop:16}}>
+                <button className="btn btn-g" onClick={()=>setGalleryModal(null)}>닫기</button>
+              </div>
+            </div>
+          </div>
+        )
+      })()}
 
       {preview&&(
         <div className="modal-backdrop" onClick={()=>setPreview(null)}>
