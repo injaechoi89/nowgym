@@ -48,6 +48,7 @@ export default function PT({role, myTrainer, onOpenDiary}) {
   const [memberPickerOpen, setMemberPickerOpen] = useState(false)
   const [fixedData, setFixedData] = useSyncedState(FIXED_PT_STORE_KEY, FIXED_PT_INIT)
   const [fixedModal, setFixedModal] = useState(null)
+  const [fixedOpen, setFixedOpen] = useState(false)
   const [fixedForm, setFixedForm] = useState({m:'', type:'full'})
   const pts = (ptData[effectiveTrainer]||[]).filter(p=>typeof p.dateKey==='string')
   const myMembers = members.filter(m=>m.trainer===effectiveTrainer).sort((a,b)=>a.name.localeCompare(b.name,'ko'))
@@ -388,7 +389,11 @@ export default function PT({role, myTrainer, onOpenDiary}) {
         <div className="metric"><div className="metric-label">총 시간</div><div className="metric-val">{Math.round((half*30+full*60)/60*10)/10}h <span style={{fontSize:13,fontWeight:400,color:'var(--text3)'}}>/ {Math.round((monthStats.mHalf*30+monthStats.mFull*60)/60*10)/10}h</span></div><div className="metric-sub">이번주 / 이번달</div></div>
       </div>
       <div className="card" style={{marginBottom:16}}>
-        <div className="card-title">📌 고정 시간표 <span style={{fontSize:11,color:'var(--text3)',fontWeight:400}}>상담 때 정한 기본 요일·시간 (주차와 무관)</span></div>
+        <div className="card-title" style={{cursor:'pointer',marginBottom:fixedOpen?14:0}} onClick={()=>setFixedOpen(o=>!o)}>
+          <span>📌 고정 시간표 <span style={{fontSize:11,color:'var(--text3)',fontWeight:400}}>상담 때 정한 기본 요일·시간 (주차와 무관)</span></span>
+          <span style={{fontSize:11,color:'var(--text3)'}}>{fixedOpen?'닫기 ▲':'펼치기 ▼'}</span>
+        </div>
+        {fixedOpen && (
         <div style={{overflowX:'auto'}}>
           <table style={{borderCollapse:'collapse',tableLayout:'fixed',width:'100%',minWidth:760,fontSize:11}}>
             <colgroup>
@@ -431,6 +436,7 @@ export default function PT({role, myTrainer, onOpenDiary}) {
             </tbody>
           </table>
         </div>
+        )}
       </div>
       <div className="card">
         <div className="cal-nav">
