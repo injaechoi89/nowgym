@@ -1,5 +1,5 @@
 import { useSyncedState } from '../useSyncedState.js'
-import { PT_MEMBERS_INIT, fmt, fmtDate, addWeeks } from '../data.js'
+import { PT_MEMBERS_INIT, TRAINER_FULL_NAME, fmt, fmtDate, addWeeks } from '../data.js'
 
 // 회원이 로그인 없이, 본인 전용 링크(토큰)로 PT 이용 계약서를 볼 수 있는 공개 화면입니다.
 // contractId를 함께 전달하면(가입서 카카오 발송 등) 그 당시의 계약을 그대로 고정해서 보여주고,
@@ -36,7 +36,7 @@ export default function ContractInfoView({ token, contractId }) {
           </div>
           <div style={{padding:'14px 16px'}}>
             <div className="rrow"><span className="rl">성명</span><span className="rv">{member.name}</span></div>
-            <div className="rrow"><span className="rl">담당 트레이너</span><span className="rv">{member.trainer}</span></div>
+            <div className="rrow"><span className="rl">담당 트레이너</span><span className="rv">{TRAINER_FULL_NAME[member.trainer] || member.trainer}</span></div>
             <div className="rrow"><span className="rl">PT 종류</span><span className="rv">{c.product.type==='half'?'하프PT (30분)':'일반PT (50분)'}</span></div>
             <div className="rrow"><span className="rl">상품</span><span className="rv">{c.product.name}</span></div>
             <div className="rrow"><span className="rl">PT 횟수</span><span className="rv">{c.count??c.product.count}회</span></div>

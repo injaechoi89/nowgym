@@ -116,7 +116,7 @@ export default function PTContract({role, myTrainer, contractJump, onContractJum
       ? `[나우짐 결제내역] ${cur.name}님, ${cur.payMethod} ${fmt(cur.actual)} 결제가 완료됐어요`
       : type==='both'
         ? `[나우짐 PT 안내] ${cur.name}님의 가입서와 결제내역을 보내드려요`
-        : `[나우짐 PT 가입서] ${cur.name}님, ${cur.trainer} 트레이너 ${cur.product.name} 등록이 완료됐어요`
+        : `${cur.name}님 ${cur.product.name} 등록이 완료됐어요`
     setKkModal({msg,name:cur.name,linkUrl,shortText})
   }
   const sendKakaoContract=()=>{
