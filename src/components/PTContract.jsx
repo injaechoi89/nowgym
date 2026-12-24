@@ -98,25 +98,15 @@ export default function PTContract({role, myTrainer, contractJump, onContractJum
     notifyNewMember(nm.name,nm.trainer,form.regType)
     setView('preview'); setCur(nm)
   }
-  const openKk=(type)=>{
+  const openKk=()=>{
     if(!cur)return
     const expire=cur.expire?new Date(cur.expire):addWeeks(cur.start,cur.product.weeks)
-    let msg=''
-    if(type==='contract'||type==='both'){
-      msg+=`[🏋️ 나우짐 PT 이용 계약서]\n\n안녕하세요 ${cur.name}님!\n나우짐에 등록해 주셔서 감사합니다 😊\n\n──────────────────\n🏋️ 담당: ${cur.trainer} 트레이너\n📋 ${cur.product.name} (${cur.product.weeks}주 과정)\n📅 ${fmtDate(cur.start)} ~ ${fmtDate(expire)}\n💳 ${cur.payMethod} · ${cur.regType}\n💰 결제: ${fmt(cur.actual)}${cur.actual<cur.product.price?' ('+fmt(cur.product.price-cur.actual)+' 할인)':''}\n──────────────────\n\n회원님의 건강한 라이프 스타일을 응원할게요!💪🏻\n나우짐 📞 053-965-0513`
-    }
-    if(type==='receipt'||type==='both'){
-      msg+=`\n\n──────────────────\n[💳 결제 내역서]\n  상품: ${cur.product.name}\n  결제일: ${fmtDate(cur.start)}\n  결제: ${cur.payMethod}\n  금액: ${fmt(cur.actual)}\n──────────────────`
-    }
+    const msg=`[🏋️ 나우짐 PT 이용 계약서]\n\n안녕하세요 ${cur.name}님!\n나우짐에 등록해 주셔서 감사합니다 😊\n\n──────────────────\n🏋️ 담당: ${cur.trainer} 트레이너\n📋 ${cur.product.name} (${cur.product.weeks}주 과정)\n📅 ${fmtDate(cur.start)} ~ ${fmtDate(expire)}\n💳 ${cur.payMethod} · ${cur.regType}\n💰 결제: ${fmt(cur.actual)}${cur.actual<cur.product.price?' ('+fmt(cur.product.price-cur.actual)+' 할인)':''}\n──────────────────\n\n회원님의 건강한 라이프 스타일을 응원할게요!💪🏻\n나우짐 📞 053-965-0513`
     // 발송 시점의 계약을 그대로 고정해서 보여줘야 하므로(나중에 재등록해도 이 링크는 안 바뀌도록)
     // 현재 최신 계약의 id를 cid로 같이 담습니다.
     const latestContract = cur.contracts && cur.contracts.length ? cur.contracts[cur.contracts.length-1] : null
     const linkUrl = cur.token ? `${window.location.origin}${window.location.pathname}?member=${cur.token}&page=contract${latestContract?`&cid=${latestContract.id}`:''}` : ''
-    const shortText = type==='receipt'
-      ? `[나우짐 결제내역] ${cur.name}님, ${cur.payMethod} ${fmt(cur.actual)} 결제가 완료됐어요`
-      : type==='both'
-        ? `[나우짐 PT 안내] ${cur.name}님의 가입서와 결제내역을 보내드려요`
-        : `${cur.name}님 ${cur.product.name} 등록이 완료됐어요`
+    const shortText = `${cur.name}님 ${cur.product.name} 등록이 완료됐어요`
     setKkModal({msg,name:cur.name,linkUrl,shortText})
   }
   const sendKakaoContract=()=>{
@@ -285,10 +275,8 @@ export default function PTContract({role, myTrainer, contractJump, onContractJum
             <div>
               <div style={{display:'flex',flexDirection:'column',gap:8}}>
                 <button className="btn btn-g" style={{padding:13,fontSize:14,fontWeight:700,borderRadius:'var(--radius)',marginBottom:8}} onClick={()=>openRenew(cur)}>🔄 재등록 (새 계약 추가)</button>
+                <button className="btn btn-kk" style={{padding:13,fontSize:14,fontWeight:700,borderRadius:'var(--radius)',marginBottom:8}} onClick={openKk}>💬 가입서 카카오 발송</button>
                 <button className="btn btn-outline" style={{padding:13,fontSize:14,fontWeight:700,borderRadius:'var(--radius)',marginBottom:8}} onClick={()=>copyDiaryLink(cur)}>🔗 회원 운동일지 링크 복사</button>
-                <button className="btn btn-kk" style={{padding:13,fontSize:14,fontWeight:700,borderRadius:'var(--radius)',marginBottom:8}} onClick={()=>openKk('contract')}>💬 가입서 카카오 발송</button>
-                <button className="btn btn-kk" style={{padding:13,fontSize:14,fontWeight:700,borderRadius:'var(--radius)',marginBottom:8}} onClick={()=>openKk('receipt')}>💬 결제내역 카카오 발송</button>
-                <button style={{padding:13,fontSize:14,fontWeight:700,borderRadius:'var(--radius)',background:'#f0b800',border:'none',cursor:'pointer'}} onClick={()=>openKk('both')}>💬 가입서 + 결제내역 동시 발송</button>
               </div>
             </div>
           </div>
