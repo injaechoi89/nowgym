@@ -1,6 +1,6 @@
 import {useState, useEffect} from 'react'
 import {useSyncedState} from '../useSyncedState.js'
-import {TODAY,TRAINERS,PRODUCTS_INIT,PT_MEMBERS_INIT,PT_DATA,WD,fmt,fmtDate,toDateInput,addWeeks,genToken} from '../data.js'
+import {TODAY,TRAINERS,PRODUCTS_INIT,PT_MEMBERS_INIT,PT_DATA,WD,fmt,fmtDate,toDateInput,addWeeks,genToken,TRAINER_FULL_NAME} from '../data.js'
 import {shareKakaoText} from '../kakaoShare.js'
 export default function PTContract({role, myTrainer, contractJump, onContractJumpHandled}) {
   const isOwner = role==='원장님'
@@ -106,7 +106,7 @@ export default function PTContract({role, myTrainer, contractJump, onContractJum
     const latestContract = cur.contracts && cur.contracts.length ? cur.contracts[cur.contracts.length-1] : null
     const linkUrl = cur.token ? `${window.location.origin}${window.location.pathname}?member=${cur.token}&page=contract${latestContract?`&cid=${latestContract.id}`:''}` : ''
     const linkLine = linkUrl ? `\n\n📋 자세히 보기\n${linkUrl}` : ''
-    const msg=`[🏋️ 나우짐 PT 이용 계약서]\n\n안녕하세요 ${cur.name}님!\n나우짐에 등록해 주셔서 감사합니다 😊\n\n──────────────────\n🏋️ 담당: ${cur.trainer} 트레이너\n📋 ${cur.product.name} (${cur.product.weeks}주 과정)\n📅 ${fmtDate(cur.start)} ~ ${fmtDate(expire)}\n💳 ${cur.payMethod} · ${cur.regType}\n💰 결제: ${fmt(cur.actual)}${cur.actual<cur.product.price?' ('+fmt(cur.product.price-cur.actual)+' 할인)':''}\n──────────────────${linkLine}\n\n회원님의 건강한 라이프 스타일을 응원할게요!💪🏻\n나우짐 📞 053-965-0513`
+    const msg=`[🏋️ 나우짐 PT 이용 계약서]\n\n안녕하세요 ${cur.name}님!\n나우짐에 등록해 주셔서 감사합니다 😊\n\n──────────────────\n🏋️ 담당: ${TRAINER_FULL_NAME[cur.trainer]||cur.trainer} 트레이너\n📋 ${cur.product.name} (${cur.product.weeks}주 과정)\n📅 ${fmtDate(cur.start)} ~ ${fmtDate(expire)}\n💳 ${cur.payMethod} · ${cur.regType}\n💰 결제: ${fmt(cur.actual)}${cur.actual<cur.product.price?' ('+fmt(cur.product.price-cur.actual)+' 할인)':''}\n──────────────────${linkLine}\n\n회원님의 건강한 라이프 스타일을 응원할게요!💪🏻\n나우짐 📞 053-965-0513`
     const shortText = `${cur.name}님 ${cur.product.name} 등록이 완료됐어요`
     setKkModal({msg,name:cur.name,linkUrl,shortText})
   }
