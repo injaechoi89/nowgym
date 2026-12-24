@@ -14,6 +14,7 @@ import Settings from './components/Settings.jsx'
 import Login from './components/Login.jsx'
 import MemberDiaryView from './components/MemberDiaryView.jsx'
 import ExerciseInfoView from './components/ExerciseInfoView.jsx'
+import ContractInfoView from './components/ContractInfoView.jsx'
 
 const MENU = [
   {id:'home', label:'홈', icon:'ti-home'},
@@ -48,6 +49,9 @@ export default function App() {
   const urlParams = new URLSearchParams(window.location.search)
   const memberToken = urlParams.get('member')
   if (memberToken) {
+    if (urlParams.get('page') === 'contract') {
+      return <ContractInfoView token={memberToken} contractId={urlParams.get('cid')} />
+    }
     return <MemberDiaryView token={memberToken} />
   }
   const exerciseId = urlParams.get('ex')

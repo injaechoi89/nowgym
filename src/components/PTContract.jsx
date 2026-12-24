@@ -108,7 +108,10 @@ export default function PTContract({role, myTrainer, contractJump, onContractJum
     if(type==='receipt'||type==='both'){
       msg+=`\n\n──────────────────\n[💳 결제 내역서]\n  상품: ${cur.product.name}\n  결제일: ${fmtDate(cur.start)}\n  결제: ${cur.payMethod}\n  금액: ${fmt(cur.actual)}\n──────────────────`
     }
-    const linkUrl = cur.token ? `${window.location.origin}${window.location.pathname}?member=${cur.token}` : ''
+    // 발송 시점의 계약을 그대로 고정해서 보여줘야 하므로(나중에 재등록해도 이 링크는 안 바뀌도록)
+    // 현재 최신 계약의 id를 cid로 같이 담습니다.
+    const latestContract = cur.contracts && cur.contracts.length ? cur.contracts[cur.contracts.length-1] : null
+    const linkUrl = cur.token ? `${window.location.origin}${window.location.pathname}?member=${cur.token}&page=contract${latestContract?`&cid=${latestContract.id}`:''}` : ''
     const shortText = type==='receipt'
       ? `[나우짐 결제내역] ${cur.name}님, ${cur.payMethod} ${fmt(cur.actual)} 결제가 완료됐어요`
       : type==='both'

@@ -50,7 +50,10 @@ export default function MemberDiaryView({ token }) {
           <div style={{fontSize:13,color:'var(--text3)',marginTop:4}}>{member.trainer} 트레이너 · {member.product.name}</div>
         </div>
         <div className="card" style={{marginBottom:16}}>
-          <div className="card-title">PT 진행 현황</div>
+          <div className="card-title">
+            PT 진행 현황
+            {currentContract && <a href={`?member=${token}&page=contract&cid=${currentContract.id}`} style={{fontSize:12,color:'var(--text3)',textDecoration:'none'}}>자세히 →</a>}
+          </div>
           <div className="rrow"><span className="rl">진행중 상품</span><span className="rv">{currentContract?.product?.name || member.product.name}</span></div>
           <div className="rrow"><span className="rl">완료</span><span className="rv g">{completedCount}회 / {totalCount}회</span></div>
           <div className="rrow"><span className="rl">남은 횟수</span><span className="rv">{remainCount}회</span></div>
