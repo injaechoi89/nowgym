@@ -1,6 +1,7 @@
 import {useState, useEffect} from 'react'
 import {useSyncedState} from '../useSyncedState.js'
 import {TODAY,TRAINERS,PRODUCTS_INIT,PT_MEMBERS_INIT,PT_DATA,WD,fmt,fmtDate,toDateInput,addWeeks,genToken} from '../data.js'
+import {shareKakaoText} from '../kakaoShare.js'
 export default function PTContract({role, myTrainer, contractJump, onContractJumpHandled}) {
   const isOwner = role==='원장님'
   const [members,setMembers]=useSyncedState('nowgym-pt-members', PT_MEMBERS_INIT)
@@ -107,7 +108,18 @@ export default function PTContract({role, myTrainer, contractJump, onContractJum
     if(type==='receipt'||type==='both'){
       msg+=`\n\n──────────────────\n[💳 결제 내역서]\n  상품: ${cur.product.name}\n  결제일: ${fmtDate(cur.start)}\n  결제: ${cur.payMethod}\n  금액: ${fmt(cur.actual)}\n──────────────────`
     }
-    setKkModal({msg,name:cur.name})
+    const linkUrl = cur.token ? `${window.location.origin}${window.location.pathname}?member=${cur.token}` : ''
+    const shortText = type==='receipt'
+      ? `[나우짐 결제내역] ${cur.name}님, ${cur.payMethod} ${fmt(cur.actual)} 결제가 완료됐어요`
+      : type==='both'
+        ? `[나우짐 PT 안내] ${cur.name}님의 가입서와 결제내역을 보내드려요`
+        : `[나우짐 PT 가입서] ${cur.name}님, ${cur.trainer} 트레이너 ${cur.product.name} 등록이 완료됐어요`
+    setKkModal({msg,name:cur.name,linkUrl,shortText})
+  }
+  const sendKakaoContract=()=>{
+    if(!kkModal.linkUrl){alert('회원 링크가 아직 준비되지 않았어요. 잠시 후 다시 시도해주세요.');return}
+    try{ shareKakaoText({text:kkModal.shortText,linkUrl:kkModal.linkUrl,buttonTitle:'자세히 보기'}) }
+    catch(err){ alert(err.message||'카카오톡 공유를 시작하지 못했어요.') }
   }
   const deleteMember=m=>{
     if(!window.confirm(`${m.name}님을 삭제할까요? 계약서를 포함한 모든 정보가 삭제되며 되돌릴 수 없어요.`))return
@@ -284,10 +296,11 @@ export default function PTContract({role, myTrainer, contractJump, onContractJum
           <div className="modal">
             <div className="modal-title">카카오톡 발송 미리보기</div>
             <div style={{fontSize:13,color:'var(--text3)',marginBottom:10}}>{kkModal.name}님에게 발송</div>
-            <div style={{background:'#FEE500',borderRadius:12,padding:14,fontSize:13,color:'#3C1E1E',lineHeight:1.8,whiteSpace:'pre-wrap',marginBottom:12}}>{kkModal.msg}</div>
+            <div style={{background:'#FEE500',borderRadius:12,padding:14,fontSize:13,color:'#3C1E1E',lineHeight:1.8,whiteSpace:'pre-wrap',marginBottom:6}}>{kkModal.msg}</div>
+            <div style={{fontSize:11,color:'var(--text3)',marginBottom:12}}>💬 카카오톡 공유하기는 카카오 정책상 짧은 알림 문구 + 링크로만 발송돼요 ("{kkModal.shortText}"). 전체 내용은 링크를 눌러 확인하게 됩니다.</div>
             <div style={{display:'flex',gap:8}}>
               <button className="btn btn-outline" style={{flex:1}} onClick={()=>setKkModal(null)}>닫기</button>
-              <button className="btn btn-kk" style={{flex:2,padding:11,fontSize:14,fontWeight:700}} onClick={()=>{setKkModal(null);alert(kkModal.name+'님께 카카오톡 발송 완료!')}}>💬 카카오톡으로 보내기</button>
+              <button className="btn btn-kk" style={{flex:2,padding:11,fontSize:14,fontWeight:700}} onClick={sendKakaoContract}>💬 카카오톡으로 보내기</button>
             </div>
           </div>
         </div>
