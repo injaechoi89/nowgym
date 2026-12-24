@@ -449,7 +449,7 @@ export default function PT({role, myTrainer, onOpenDiary}) {
           <button className="btn btn-outline" style={{padding:'6px 12px',fontSize:12}} onClick={fillFromFixed}>📌 고정 시간표대로 채우기</button>
           <div style={{display:'flex',alignItems:'center',gap:5,fontSize:12,color:'var(--text3)'}}><div style={{width:12,height:12,borderRadius:3,background:'#FBEAF0',border:'1.5px solid #D4537E'}}></div>하프PT 30분 (1칸)</div>
           <div style={{display:'flex',alignItems:'center',gap:5,fontSize:12,color:'var(--text3)'}}><div style={{width:12,height:12,borderRadius:3,background:'#E6F1FB',border:'1.5px solid #378ADD'}}></div>일반PT 50분 (2칸)</div>
-          <div style={{display:'flex',alignItems:'center',gap:5,fontSize:12,color:'var(--text3)'}}><div style={{width:12,height:12,borderRadius:3,background:'#EFEFEF',border:'1.5px solid #8A8A8A'}}></div>개인 일정 (원장님만 보여요)</div>
+          <div style={{display:'flex',alignItems:'center',gap:5,fontSize:12,color:'var(--text3)'}}><div style={{width:12,height:12,borderRadius:3,background:'#EFEFEF',border:'1.5px solid #8A8A8A'}}></div>개인 일정</div>
           <div style={{fontSize:11,color:'var(--text3)',marginLeft:'auto'}}>빈 칸 클릭 → 등록 · 예약 클릭 → 수정/삭제 (해당 날짜에만 등록돼요)</div>
         </div>
         <div style={{overflowX:'auto'}}>
