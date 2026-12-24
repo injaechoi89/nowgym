@@ -17,6 +17,7 @@ const PERSONAL_COLORS = [
   {key:'grey', swatch:'#8A8A8A', bg:'#EFEFEF', border:'#8A8A8A', text:'#444'},
   {key:'red', swatch:'var(--red)', bg:'var(--red-light)', border:'var(--red)', text:'var(--red)'},
   {key:'orange', swatch:'var(--orange)', bg:'var(--orange-light)', border:'var(--orange)', text:'var(--orange)'},
+  {key:'yellow', swatch:'var(--amber)', bg:'var(--amber-light)', border:'var(--amber)', text:'var(--amber)'},
   {key:'green', swatch:'var(--green)', bg:'var(--green-light)', border:'var(--green)', text:'var(--green-dark)'},
   {key:'blue', swatch:'var(--blue)', bg:'var(--blue-light)', border:'var(--blue)', text:'var(--blue-dark)'},
   {key:'purple', swatch:'var(--purple)', bg:'var(--purple-light)', border:'var(--purple)', text:'var(--purple-dark)'},
