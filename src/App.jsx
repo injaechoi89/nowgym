@@ -15,6 +15,7 @@ import Login from './components/Login.jsx'
 import MemberDiaryView from './components/MemberDiaryView.jsx'
 import ExerciseInfoView from './components/ExerciseInfoView.jsx'
 import ContractInfoView from './components/ContractInfoView.jsx'
+import TrainerProfileView from './components/TrainerProfileView.jsx'
 
 const MENU = [
   {id:'home', label:'홈', icon:'ti-home'},
@@ -57,6 +58,10 @@ export default function App() {
   const exerciseId = urlParams.get('ex')
   if (exerciseId) {
     return <ExerciseInfoView id={exerciseId} />
+  }
+  const trainerName = urlParams.get('trainer')
+  if (trainerName) {
+    return <TrainerProfileView name={trainerName} />
   }
 
   if (!auth) {

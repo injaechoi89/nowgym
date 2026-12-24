@@ -4,10 +4,12 @@ import { getHolBonusSettings, setHolBonusSettings, subscribeHolBonusSettings } f
 import { getPtHoursSettings, setPtHoursSettingsFor, subscribePtHoursSettings } from '../ptHoursSettings.js'
 import { useSyncedState } from '../useSyncedState.js'
 import { getSyncedValue, setSyncedValue } from '../docStore.js'
-import { EXERCISES_INIT, PRODUCTS_INIT, TRAINERS, SALARY_POLICY_INIT, VACATION_QUOTA_INIT } from '../data.js'
+import { EXERCISES_INIT, PRODUCTS_INIT, TRAINERS, TRAINER_FULL_NAME, TRAINER_PROFILE_STORE_KEY, TRAINER_PROFILE_INIT, SALARY_POLICY_INIT, VACATION_QUOTA_INIT } from '../data.js'
 import { readFileAsDataUrl, processImage } from '../photoUtils.js'
 import { exercisePhotoKey } from '../exercisePhotos.js'
+import { trainerPhotoKey } from '../trainerPhotos.js'
 import ExercisePhoto from './ExercisePhoto.jsx'
+import TrainerPhoto from './TrainerPhoto.jsx'
 import { enablePush, checkAndHealPush } from '../push.js'
 
 const emptyExForm = () => ({id:null,category:'',name:'',desc:'',imageUrl:'',videoUrl:''})
@@ -38,6 +40,9 @@ export default function Settings({ role, myTrainer }) {
   const [salaryPolicies, setSalaryPolicies] = useSyncedState('nowgym-salary-policy', SALARY_POLICY_INIT)
   const [salaryForm, setSalaryForm] = useState(null)
   const [vacQuota, setVacQuota] = useSyncedState('nowgym-vacation-quota', VACATION_QUOTA_INIT)
+  const [trainerProfiles, setTrainerProfiles] = useSyncedState(TRAINER_PROFILE_STORE_KEY, TRAINER_PROFILE_INIT)
+  const [tpForm, setTpForm] = useState(null)
+  const [tpUploading, setTpUploading] = useState(false)
   const [pushStatus, setPushStatus] = useState('default')
   const [pushBusy, setPushBusy] = useState(false)
   const [pushMsg, setPushMsg] = useState('')
@@ -123,6 +128,30 @@ export default function Settings({ role, myTrainer }) {
     setSyncedValue(exercisePhotoKey(id), '', '')
   }
 
+  const canEditTrainer = name => isOwner || name === myTrainer
+  const openEditTrainer = (name) => {
+    const p = trainerProfiles[name] || {}
+    setTpForm({trainer:name, intro:p.intro||'', tagsText:(p.tags||[]).join(', '), career:p.career||'', style:p.style||'', phone:p.phone||'', blogUrl:p.blogUrl||'', instaUrl:p.instaUrl||'', photo:getSyncedValue(trainerPhotoKey(name), '')})
+  }
+  const onTpImageChange = async (e) => {
+    const file = e.target.files[0]
+    if (!file) return
+    setTpUploading(true)
+    try {
+      const raw = await readFileAsDataUrl(file)
+      const compressed = await processImage(raw, { maxWidth: 500, quality: 0.6 })
+      setTpForm(f => ({...f, photo: compressed}))
+    } finally {
+      setTpUploading(false)
+    }
+  }
+  const saveTrainerProfile = () => {
+    const tags = tpForm.tagsText.split(',').map(s=>s.trim()).filter(Boolean)
+    setTrainerProfiles(p => ({...p, [tpForm.trainer]: {intro:tpForm.intro, tags, career:tpForm.career, style:tpForm.style, phone:tpForm.phone, blogUrl:tpForm.blogUrl, instaUrl:tpForm.instaUrl}}))
+    setSyncedValue(trainerPhotoKey(tpForm.trainer), '', tpForm.photo||'')
+    setTpForm(null)
+  }
+
   const openNewProd = () => setProdForm(emptyProdForm())
   const openEditProd = (p) => setProdForm({...p})
   const saveProd = () => {
@@ -180,8 +209,82 @@ export default function Settings({ role, myTrainer }) {
     <div>
       <div style={{display:'flex',gap:8,marginBottom:14}}>
         <button className={`btn ${tab==='exercises'?'btn-g':'btn-outline'}`} onClick={()=>setTab('exercises')}>운동 종목 관리</button>
+        <button className={`btn ${tab==='trainers'?'btn-g':'btn-outline'}`} onClick={()=>setTab('trainers')}>트레이너 프로필</button>
         <button className={`btn ${tab==='general'?'btn-g':'btn-outline'}`} onClick={()=>setTab('general')}>일반 설정</button>
       </div>
+      {tab==='trainers' && (
+      <div className="card" style={{marginBottom:14}}>
+        <div className="card-title">트레이너 프로필</div>
+        <p style={{fontSize:13,color:'var(--text3)',margin:'6px 0 14px'}}>
+          회원이 지인에게 공유할 수 있는 트레이너 소개 페이지입니다. 사진·소개·전문분야·경력·지도 스타일·연락처·블로그/인스타 링크를 등록할 수 있어요.
+        </p>
+        {TRAINERS.map(t=>{
+          const p = trainerProfiles[t.name] || {}
+          return (
+            <div key={t.name} style={{display:'flex',alignItems:'center',gap:10,padding:'10px 0',borderBottom:'0.5px solid var(--border)'}}>
+              <div style={{width:40,height:40,borderRadius:'50%',background:'var(--surface1)',flexShrink:0,overflow:'hidden'}}>
+                <TrainerPhoto trainerName={t.name} style={{width:40,height:40,borderRadius:'50%',objectFit:'cover',display:'block'}}/>
+              </div>
+              <div style={{flex:1,minWidth:0}}>
+                <div style={{fontSize:14,fontWeight:500}}>{TRAINER_FULL_NAME[t.name]||t.name}</div>
+                <div style={{fontSize:12,color:'var(--text3)',overflow:'hidden',textOverflow:'ellipsis',whiteSpace:'nowrap'}}>{p.intro || '소개가 아직 없어요'}</div>
+              </div>
+              {canEditTrainer(t.name) && <button className="btn btn-outline" style={{padding:'5px 10px',fontSize:12,flexShrink:0}} onClick={()=>openEditTrainer(t.name)}>수정</button>}
+            </div>
+          )
+        })}
+      </div>
+      )}
+      {tpForm && (
+        <div className="modal-backdrop" onClick={e=>e.target===e.currentTarget&&setTpForm(null)}>
+          <div className="modal">
+            <div className="modal-title">{TRAINER_FULL_NAME[tpForm.trainer]||tpForm.trainer} 프로필 수정</div>
+            <div style={{marginBottom:10}}>
+              <label style={{fontSize:12,color:'var(--text3)',display:'block',marginBottom:4}}>사진</label>
+              {tpForm.photo && (
+                <div style={{marginBottom:6}}>
+                  <img src={tpForm.photo} alt="" style={{width:100,height:100,borderRadius:'50%',objectFit:'cover',marginBottom:6,display:'block'}}/>
+                  <button type="button" className="btn btn-danger" style={{padding:'5px 10px',fontSize:12}} onClick={()=>setTpForm(f=>({...f,photo:''}))}>사진 삭제</button>
+                </div>
+              )}
+              <input type="file" accept="image/*" onChange={onTpImageChange}/>
+              {tpUploading && <span style={{fontSize:12,color:'var(--text3)'}}> 업로드 중…</span>}
+            </div>
+            <div style={{marginBottom:10}}>
+              <label style={{fontSize:12,color:'var(--text3)',display:'block',marginBottom:4}}>한 줄 소개</label>
+              <input type="text" value={tpForm.intro} onChange={e=>setTpForm(f=>({...f,intro:e.target.value}))} placeholder="예: 체지방 감량 전문, 3년차 트레이너" style={{width:'100%'}}/>
+            </div>
+            <div style={{marginBottom:10}}>
+              <label style={{fontSize:12,color:'var(--text3)',display:'block',marginBottom:4}}>전문 분야 <span style={{fontWeight:400}}>(쉼표로 구분)</span></label>
+              <input type="text" value={tpForm.tagsText} onChange={e=>setTpForm(f=>({...f,tagsText:e.target.value}))} placeholder="예: 다이어트, 재활, 바디프로필" style={{width:'100%'}}/>
+            </div>
+            <div style={{marginBottom:10}}>
+              <label style={{fontSize:12,color:'var(--text3)',display:'block',marginBottom:4}}>경력/자격증</label>
+              <textarea value={tpForm.career} onChange={e=>setTpForm(f=>({...f,career:e.target.value}))} rows={3} placeholder="한 줄씩 적어주세요" style={{width:'100%'}}/>
+            </div>
+            <div style={{marginBottom:10}}>
+              <label style={{fontSize:12,color:'var(--text3)',display:'block',marginBottom:4}}>지도 스타일</label>
+              <textarea value={tpForm.style} onChange={e=>setTpForm(f=>({...f,style:e.target.value}))} rows={3} placeholder="어떤 식으로 PT를 진행하는지 소개해주세요" style={{width:'100%'}}/>
+            </div>
+            <div style={{marginBottom:10}}>
+              <label style={{fontSize:12,color:'var(--text3)',display:'block',marginBottom:4}}>상담 문의 연락처</label>
+              <input type="text" value={tpForm.phone} onChange={e=>setTpForm(f=>({...f,phone:e.target.value}))} placeholder="010-0000-0000" style={{width:'100%'}}/>
+            </div>
+            <div style={{marginBottom:10}}>
+              <label style={{fontSize:12,color:'var(--text3)',display:'block',marginBottom:4}}>블로그 링크</label>
+              <input type="text" value={tpForm.blogUrl} onChange={e=>setTpForm(f=>({...f,blogUrl:e.target.value}))} placeholder="https://blog.naver.com/..." style={{width:'100%'}}/>
+            </div>
+            <div style={{marginBottom:14}}>
+              <label style={{fontSize:12,color:'var(--text3)',display:'block',marginBottom:4}}>인스타그램 링크</label>
+              <input type="text" value={tpForm.instaUrl} onChange={e=>setTpForm(f=>({...f,instaUrl:e.target.value}))} placeholder="https://instagram.com/..." style={{width:'100%'}}/>
+            </div>
+            <div className="modal-btns">
+              <button className="btn btn-outline" onClick={()=>setTpForm(null)}>취소</button>
+              <button className="btn btn-g" onClick={saveTrainerProfile}>저장</button>
+            </div>
+          </div>
+        </div>
+      )}
       {tab==='exercises' && (
       <div className="card" style={{marginBottom:14}}>
         <div style={{display:'flex',alignItems:'flex-start',justifyContent:'space-between',gap:10}}>

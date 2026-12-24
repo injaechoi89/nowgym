@@ -14,6 +14,10 @@ export const TRAINERS = [
 export const TRAINER_FULL_NAME = {정우:'박정우', 준혁:'오준혁', 건호:'최건호', 인재:'최인재'}
 // 트레이너별 연간 휴가 일수. 원장님이 설정에서 각자 다르게 지정할 수 있습니다.
 export const VACATION_QUOTA_INIT = {정우:12, 준혁:12, 건호:12, 인재:12}
+// 회원이 지인에게 공유할 수 있는 트레이너 소개 프로필. 사진은 용량 문제로 별도 문서에 저장합니다(trainerPhotos.js).
+export const TRAINER_PROFILE_STORE_KEY = 'nowgym-trainer-profiles'
+const emptyTrainerProfile = () => ({intro:'', tags:[], career:'', style:'', phone:'', blogUrl:'', instaUrl:''})
+export const TRAINER_PROFILE_INIT = Object.fromEntries(TRAINERS.map(t => [t.name, emptyTrainerProfile()]))
 // 회원이 로그인 없이 본인 운동일지를 볼 수 있는 링크에 쓰는, 추측하기 어려운 토큰을 만듭니다.
 export function genToken(){
   return crypto.randomUUID ? crypto.randomUUID().replace(/-/g,'') : Math.random().toString(36).slice(2)+Date.now().toString(36)
