@@ -5,7 +5,7 @@ import {getPtHoursSettings, subscribePtHoursSettings, buildHourSlots} from '../p
 import {dateKeyToDate, contractIdForType as contractIdForTypeShared, computeSessionNumber as computeSessionNumberShared} from '../ptSession.js'
 
 function emptyForm() {
-  return {m:'', type:'full'}
+  return {m:'', type:'full', label:''}
 }
 
 function toKey(d){return `${d.getFullYear()}-${d.getMonth()+1}-${d.getDate()}`}
@@ -27,6 +27,7 @@ export default function PT({role, myTrainer, onOpenDiary}) {
   const PT_HOURS = buildHourSlots(myHours.start, myHours.end)
   const [modal, setModal] = useState(null)
   const [form, setForm] = useState(emptyForm())
+  const [entryKind, setEntryKind] = useState('pt')
   const [memberPickerOpen, setMemberPickerOpen] = useState(false)
   const pts = (ptData[effectiveTrainer]||[]).filter(p=>typeof p.dateKey==='string')
   const myMembers = members.filter(m=>m.trainer===effectiveTrainer).sort((a,b)=>a.name.localeCompare(b.name,'ko'))
@@ -73,7 +74,7 @@ export default function PT({role, myTrainer, onOpenDiary}) {
       const dt = dateKeyToDate(p.dateKey)
       const key = `${dt.getFullYear()}-${String(dt.getMonth()+1).padStart(2,'0')}`
       if (!map[key]) map[key] = {half:0, full:0}
-      map[key][p.type]++
+      if (p.type==='half'||p.type==='full') map[key][p.type]++
     })
     return Object.keys(map).sort().reverse().map(key => {
       const [y,m] = key.split('-')
@@ -115,12 +116,27 @@ export default function PT({role, myTrainer, onOpenDiary}) {
     const covering = coveringOf(dateKey, hour)
     if (covering && !covering.isStart) return // 이어지는 칸은 시작 칸에서만 수정
     const existing = covering?.booking
-    setForm(existing ? {m:existing.m, type:existing.type} : emptyForm())
+    const kind = existing?.type==='personal' ? 'personal' : 'pt'
+    setEntryKind(kind)
+    setForm(existing ? (kind==='personal' ? {...emptyForm(), label:existing.label||''} : {m:existing.m, type:existing.type, label:''}) : emptyForm())
     setMemberPickerOpen(false)
     setModal({dateKey, hour, y:dt.getFullYear(), m:dt.getMonth(), d:dt.getDate(), dow:(dt.getDay()===0?6:dt.getDay()-1), existing: !!existing})
   }
 
+  // 개인 일정은 PT회원·PT종류 없이 자유 메모만 가진 블록입니다. 다른 트레이너는 애초에 자기
+  // 시간표만 볼 수 있어서(effectiveTrainer가 본인으로 고정) 원장님과 본인만 보게 됩니다.
+  const savePersonalEntry = () => {
+    if (!form.label.trim()) { alert('내용을 입력해주세요'); return }
+    setPtData(pd => {
+      const list = (pd[effectiveTrainer]||[]).filter(p => !(p.dateKey===modal.dateKey && p.hour===modal.hour))
+      list.push({dateKey: modal.dateKey, hour: modal.hour, type:'personal', label: form.label.trim()})
+      return {...pd, [effectiveTrainer]: list}
+    })
+    setModal(null)
+  }
+
   const saveBooking = () => {
+    if (entryKind==='personal') { savePersonalEntry(); return }
     if (!form.m.trim()) { alert('회원을 선택해주세요'); return }
     if (form.type==='full') {
       const next = nextSlotOf(modal.hour)
@@ -179,6 +195,7 @@ export default function PT({role, myTrainer, onOpenDiary}) {
         const idx = prevKeys.indexOf(p.dateKey)
         const newDateKey = curKeys[idx]
         if (list.some(x=>x.dateKey===newDateKey && x.hour===p.hour)) return
+        if (p.type==='personal') { list.push({dateKey:newDateKey, hour:p.hour, type:'personal', label:p.label}); return }
         const mem = members.find(x=>x.name===p.m && x.trainer===effectiveTrainer)
         const contractId = mem ? contractIdForType(mem, p.type, extraPts) : null
         const sc = computeSessionNumber(p.m, newDateKey, p.hour, extraPts, contractId)
@@ -203,6 +220,9 @@ export default function PT({role, myTrainer, onOpenDiary}) {
 
   const cellStyle = (covering, dayIndex) => {
     if (!covering) return {border:'1px solid var(--border)',background:dayIndex%2===0?'var(--surface)':'var(--surface1)',cursor:'pointer',height:32,width:dayColWidthPct+'%'}
+    if (covering.booking.type==='personal') {
+      return {border:'1px solid #8A8A8A',background:'#EFEFEF',color:'#444',textAlign:'center',fontWeight:500,fontSize:10,cursor:covering.isStart?'pointer':'default',height:32,width:dayColWidthPct+'%'}
+    }
     const isHalf = covering.booking.type==='half'
     return {border:'1px solid '+(isHalf?'#D4537E':'#378ADD'),background:isHalf?'#FBEAF0':'#E6F1FB',color:isHalf?'#712B13':'#042C53',textAlign:'center',fontWeight:500,fontSize:10,cursor:covering.isStart?'pointer':'default',height:32,width:dayColWidthPct+'%'}
   }
@@ -233,6 +253,7 @@ export default function PT({role, myTrainer, onOpenDiary}) {
           <button className="btn btn-outline" style={{padding:'6px 12px',fontSize:12}} onClick={copyLastWeek}>📋 지난주 그대로 복사</button>
           <div style={{display:'flex',alignItems:'center',gap:5,fontSize:12,color:'var(--text3)'}}><div style={{width:12,height:12,borderRadius:3,background:'#FBEAF0',border:'1.5px solid #D4537E'}}></div>하프PT 30분 (1칸)</div>
           <div style={{display:'flex',alignItems:'center',gap:5,fontSize:12,color:'var(--text3)'}}><div style={{width:12,height:12,borderRadius:3,background:'#E6F1FB',border:'1.5px solid #378ADD'}}></div>일반PT 50분 (2칸)</div>
+          <div style={{display:'flex',alignItems:'center',gap:5,fontSize:12,color:'var(--text3)'}}><div style={{width:12,height:12,borderRadius:3,background:'#EFEFEF',border:'1.5px solid #8A8A8A'}}></div>개인 일정 (원장님만 보여요)</div>
           <div style={{fontSize:11,color:'var(--text3)',marginLeft:'auto'}}>빈 칸 클릭 → 등록 · 예약 클릭 → 수정/삭제 (해당 날짜에만 등록돼요)</div>
         </div>
         <div style={{overflowX:'auto'}}>
@@ -274,11 +295,17 @@ export default function PT({role, myTrainer, onOpenDiary}) {
                       return (
                         <Fragment key={i}>
                           <td onClick={()=>openCell(dKey,h,dt)} style={{...cellStyle(cov0,i), borderLeft:'2px solid var(--border-strong)'}}>
-                            {cov0&&cov0.isStart?(()=>{const sc=sessionCount(cov0.booking);return <>{cov0.booking.type==='half'?'하프':'PT'}<br/>{cov0.booking.m.slice(0,3)}{sc?` ${sc.n}/${sc.total}`:''}</>})():null}
+                            {cov0&&cov0.isStart?(()=>{
+                              if (cov0.booking.type==='personal') return <>개인<br/>{cov0.booking.label.slice(0,6)}</>
+                              const sc=sessionCount(cov0.booking);return <>{cov0.booking.type==='half'?'하프':'PT'}<br/>{cov0.booking.m.slice(0,3)}{sc?` ${sc.n}/${sc.total}`:''}</>
+                            })():null}
                           </td>
                           {half30&&half30.endsWith(':30') ? (
                             <td onClick={()=>openCell(dKey,half30,dt)} style={cellStyle(cov1,i)}>
-                              {cov1&&cov1.isStart?(()=>{const sc=sessionCount(cov1.booking);return <>{cov1.booking.type==='half'?'하프':'PT'}<br/>{cov1.booking.m.slice(0,3)}{sc?` ${sc.n}/${sc.total}`:''}</>})():null}
+                              {cov1&&cov1.isStart?(()=>{
+                                if (cov1.booking.type==='personal') return <>개인<br/>{cov1.booking.label.slice(0,6)}</>
+                                const sc=sessionCount(cov1.booking);return <>{cov1.booking.type==='half'?'하프':'PT'}<br/>{cov1.booking.m.slice(0,3)}{sc?` ${sc.n}/${sc.total}`:''}</>
+                              })():null}
                             </td>
                           ) : <td style={{border:'1px solid var(--border)',background:i%2===0?'var(--surface)':'var(--surface1)',width:dayColWidthPct+'%'}}></td>}
                         </Fragment>
@@ -325,39 +352,52 @@ export default function PT({role, myTrainer, onOpenDiary}) {
       {modal&&(
         <div className="modal-backdrop" onClick={e=>e.target===e.currentTarget&&setModal(null)}>
           <div className="modal" style={{width:360}}>
-            <div className="modal-title">PT 예약 {modal.existing?'수정':'등록'}</div>
+            <div className="modal-title">{entryKind==='personal'?'개인 일정':'PT 예약'} {modal.existing?'수정':'등록'}</div>
             <div style={{fontSize:13,color:'var(--text3)',marginBottom:12}}>{effectiveTrainer} · {modal.y}년 {modal.m+1}월 {modal.d}일 ({DAYS[modal.dow]}) {modal.hour}</div>
-            <div style={{marginBottom:10,position:'relative'}}>
-              <label style={{fontSize:12,color:'var(--text3)',display:'block',marginBottom:4}}>회원 선택</label>
-              <button
-                type="button"
-                onClick={()=>setMemberPickerOpen(o=>!o)}
-                style={{width:'100%',textAlign:'left',padding:'8px 10px',border:'0.5px solid var(--border)',borderRadius:'var(--radius)',background:'var(--surface1)',color:form.m?'var(--text)':'var(--text3)',fontSize:13,cursor:'pointer'}}>
-                {form.m||'회원을 선택하세요'} ▾
-              </button>
-              {memberPickerOpen&&(
-                <div style={{position:'absolute',top:'100%',left:0,right:0,zIndex:10,background:'var(--surface)',border:'0.5px solid var(--border-strong)',borderRadius:'var(--radius)',marginTop:4,maxHeight:220,overflowY:'auto',boxShadow:'0 4px 12px rgba(0,0,0,0.12)'}}>
-                  {myMembers.length===0&&<div style={{padding:10,fontSize:12,color:'var(--text3)'}}>{effectiveTrainer} 담당 PT 회원이 없어요. 먼저 PT회원 관리에서 등록해주세요.</div>}
-                  {myMembers.map(m=>(
-                    <div key={m.id}
-                      onClick={()=>{setForm(f=>({...f,m:m.name,type:m.product.type}));setMemberPickerOpen(false)}}
-                      style={{padding:'9px 12px',fontSize:13,cursor:'pointer',borderBottom:'0.5px solid var(--border)'}}
-                      onMouseEnter={e=>e.currentTarget.style.background='var(--surface1)'}
-                      onMouseLeave={e=>e.currentTarget.style.background='transparent'}>
-                      {m.name} <span style={{color:'var(--text3)',fontSize:11}}>· {m.product.name}</span>
-                    </div>
-                  ))}
-                </div>
-              )}
+            <div style={{display:'flex',gap:8,marginBottom:12}}>
+              <button type="button" style={{flex:1,padding:'7px 4px',border:'1.5px solid '+(entryKind==='pt'?'var(--green)':'var(--border)'),borderRadius:'var(--radius)',background:entryKind==='pt'?'var(--green-light)':'transparent',color:entryKind==='pt'?'var(--green-dark)':'var(--text2)',fontSize:12,fontWeight:500,cursor:'pointer'}} onClick={()=>setEntryKind('pt')}>PT 예약</button>
+              <button type="button" style={{flex:1,padding:'7px 4px',border:'1.5px solid '+(entryKind==='personal'?'var(--green)':'var(--border)'),borderRadius:'var(--radius)',background:entryKind==='personal'?'var(--green-light)':'transparent',color:entryKind==='personal'?'var(--green-dark)':'var(--text2)',fontSize:12,fontWeight:500,cursor:'pointer'}} onClick={()=>setEntryKind('personal')}>개인 일정</button>
             </div>
-            <div style={{marginBottom:4}}>
-              <label style={{fontSize:12,color:'var(--text3)',display:'block',marginBottom:6}}>PT 종류{selectedMember&&<span style={{color:'var(--text3)',fontWeight:400}}> · {selectedMember.name}님 가입 종목만 선택 가능</span>}</label>
-              <div style={{display:'flex',gap:8}}>
-                {(()=>{const halfDisabled=!allowedTypes.half;return <button disabled={halfDisabled} style={{flex:1,padding:'8px 4px',border:'1.5px solid '+(form.type==='half'?'#D4537E':'var(--border)'),borderRadius:'var(--radius)',background:form.type==='half'?'#FBEAF0':'transparent',color:halfDisabled?'var(--text3)':form.type==='half'?'#712B13':'var(--text2)',opacity:halfDisabled?0.4:1,cursor:halfDisabled?'not-allowed':'pointer',fontSize:12,fontWeight:500}} onClick={()=>!halfDisabled&&setForm(f=>({...f,type:'half'}))}>하프PT (30분)</button>})()}
-                {(()=>{const fullDisabled=!allowedTypes.full;return <button disabled={fullDisabled} style={{flex:1,padding:'8px 4px',border:'1.5px solid '+(form.type==='full'?'#378ADD':'var(--border)'),borderRadius:'var(--radius)',background:form.type==='full'?'#E6F1FB':'transparent',color:fullDisabled?'var(--text3)':form.type==='full'?'#042C53':'var(--text2)',opacity:fullDisabled?0.4:1,cursor:fullDisabled?'not-allowed':'pointer',fontSize:12,fontWeight:500}} onClick={()=>!fullDisabled&&setForm(f=>({...f,type:'full'}))}>일반PT (50분, 2칸)</button>})()}
+            {entryKind==='personal' ? (
+              <div style={{marginBottom:12}}>
+                <label style={{fontSize:12,color:'var(--text3)',display:'block',marginBottom:4}}>내용 <span style={{color:'var(--text3)',fontWeight:400}}>· 원장님과 본인만 볼 수 있어요</span></label>
+                <input type="text" value={form.label} onChange={e=>setForm(f=>({...f,label:e.target.value}))} placeholder="예: 병원 진료, 개인 용무" style={{width:'100%'}}/>
               </div>
-            </div>
-            {modal.existing&&onOpenDiary&&(
+            ) : (
+              <>
+                <div style={{marginBottom:10,position:'relative'}}>
+                  <label style={{fontSize:12,color:'var(--text3)',display:'block',marginBottom:4}}>회원 선택</label>
+                  <button
+                    type="button"
+                    onClick={()=>setMemberPickerOpen(o=>!o)}
+                    style={{width:'100%',textAlign:'left',padding:'8px 10px',border:'0.5px solid var(--border)',borderRadius:'var(--radius)',background:'var(--surface1)',color:form.m?'var(--text)':'var(--text3)',fontSize:13,cursor:'pointer'}}>
+                    {form.m||'회원을 선택하세요'} ▾
+                  </button>
+                  {memberPickerOpen&&(
+                    <div style={{position:'absolute',top:'100%',left:0,right:0,zIndex:10,background:'var(--surface)',border:'0.5px solid var(--border-strong)',borderRadius:'var(--radius)',marginTop:4,maxHeight:220,overflowY:'auto',boxShadow:'0 4px 12px rgba(0,0,0,0.12)'}}>
+                      {myMembers.length===0&&<div style={{padding:10,fontSize:12,color:'var(--text3)'}}>{effectiveTrainer} 담당 PT 회원이 없어요. 먼저 PT회원 관리에서 등록해주세요.</div>}
+                      {myMembers.map(m=>(
+                        <div key={m.id}
+                          onClick={()=>{setForm(f=>({...f,m:m.name,type:m.product.type}));setMemberPickerOpen(false)}}
+                          style={{padding:'9px 12px',fontSize:13,cursor:'pointer',borderBottom:'0.5px solid var(--border)'}}
+                          onMouseEnter={e=>e.currentTarget.style.background='var(--surface1)'}
+                          onMouseLeave={e=>e.currentTarget.style.background='transparent'}>
+                          {m.name} <span style={{color:'var(--text3)',fontSize:11}}>· {m.product.name}</span>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+                <div style={{marginBottom:4}}>
+                  <label style={{fontSize:12,color:'var(--text3)',display:'block',marginBottom:6}}>PT 종류{selectedMember&&<span style={{color:'var(--text3)',fontWeight:400}}> · {selectedMember.name}님 가입 종목만 선택 가능</span>}</label>
+                  <div style={{display:'flex',gap:8}}>
+                    {(()=>{const halfDisabled=!allowedTypes.half;return <button disabled={halfDisabled} style={{flex:1,padding:'8px 4px',border:'1.5px solid '+(form.type==='half'?'#D4537E':'var(--border)'),borderRadius:'var(--radius)',background:form.type==='half'?'#FBEAF0':'transparent',color:halfDisabled?'var(--text3)':form.type==='half'?'#712B13':'var(--text2)',opacity:halfDisabled?0.4:1,cursor:halfDisabled?'not-allowed':'pointer',fontSize:12,fontWeight:500}} onClick={()=>!halfDisabled&&setForm(f=>({...f,type:'half'}))}>하프PT (30분)</button>})()}
+                    {(()=>{const fullDisabled=!allowedTypes.full;return <button disabled={fullDisabled} style={{flex:1,padding:'8px 4px',border:'1.5px solid '+(form.type==='full'?'#378ADD':'var(--border)'),borderRadius:'var(--radius)',background:form.type==='full'?'#E6F1FB':'transparent',color:fullDisabled?'var(--text3)':form.type==='full'?'#042C53':'var(--text2)',opacity:fullDisabled?0.4:1,cursor:fullDisabled?'not-allowed':'pointer',fontSize:12,fontWeight:500}} onClick={()=>!fullDisabled&&setForm(f=>({...f,type:'full'}))}>일반PT (50분, 2칸)</button>})()}
+                  </div>
+                </div>
+              </>
+            )}
+            {modal.existing&&onOpenDiary&&entryKind==='pt'&&(
               <button className="btn btn-outline" style={{width:'100%',marginBottom:8}} onClick={()=>{onOpenDiary({trainer:effectiveTrainer,member:form.m,dateKey:modal.dateKey});setModal(null)}}>📝 {form.m}님 운동일지 작성/보기</button>
             )}
             <div className="modal-btns">
