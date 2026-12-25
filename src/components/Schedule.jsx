@@ -1,6 +1,6 @@
 import {useState} from 'react'
 import {useSyncedState} from '../useSyncedState.js'
-import {TODAY,ML,WD,TRAINERS,VAC_DATA,VAC_LEGACY_NOTE,isVacNote,vacationEntriesInYear,HOL_RECORDS_INIT,VACATION_QUOTA_INIT,fmt,fmtDate,isPast} from '../data.js'
+import {TODAY,ML,WD,TRAINERS,VAC_DATA,VAC_LEGACY_NOTE,isVacNote,vacationEntriesInYear,HOL_RECORDS_INIT,VACATION_QUOTA_INIT,VACATION_REQUESTS_STORE_KEY,VACATION_REQUESTS_INIT,fmt,fmtDate,toDateInput,isPast} from '../data.js'
 import {HOL_TYPES,HOL_TYPE_COLOR,holidayBonusAmount,recordBonusAmount,holidayLabel} from '../holSettings.js'
 const holAmt = holidayBonusAmount
 const holLbl = holidayLabel
@@ -16,6 +16,8 @@ export default function Schedule({role, myTrainer}) {
   const [month, setMonth] = useState(TODAY.getMonth())
   const [vacData, setVacData] = useSyncedState('nowgym-vacations', VAC_DATA)
   const [vacQuota] = useSyncedState('nowgym-vacation-quota', VACATION_QUOTA_INIT)
+  const [vacRequests, setVacRequests] = useSyncedState(VACATION_REQUESTS_STORE_KEY, VACATION_REQUESTS_INIT)
+  const [reqForm, setReqForm] = useState(null)
   const [holRecs, setHolRecs] = useSyncedState('nowgym-holiday-work', HOL_RECORDS_INIT)
   const [holModal, setHolModal] = useState(null)
   const [holSelTrainer, setHolSelTrainer] = useState('정우')
@@ -31,6 +33,43 @@ export default function Schedule({role, myTrainer}) {
   const used = noteVacs.length + dateVacs.filter(k=>{const p=k.split('-');return isPast(new Date(+p[0],+p[1]-1,+p[2]))}).length
   const upcoming = dateVacs.filter(k=>{const p=k.split('-');return !isPast(new Date(+p[0],+p[1]-1,+p[2]))}).length
   const remain = quota-used-upcoming
+  const myPendingRequests = vacRequests.filter(r=>r.trainer===effectiveTrainer && r.status==='pending')
+  const allPendingRequests = vacRequests.filter(r=>r.status==='pending').sort((a,b)=>a.requestedAt-b.requestedAt)
+
+  // "2026-12-5" 형태(월·일 앞에 0 없음)로 vacData/달력이 쓰는 키와 똑같이 맞춰서 날짜 범위를 펼칩니다.
+  const datesBetween = (startStr, endStr) => {
+    const [sy,sm,sd] = startStr.split('-').map(Number)
+    const [ey,em,ed] = endStr.split('-').map(Number)
+    const start = new Date(sy,sm-1,sd), end = new Date(ey,em-1,ed)
+    const keys = []
+    for (let d=new Date(start); d<=end; d.setDate(d.getDate()+1)) keys.push(`${d.getFullYear()}-${d.getMonth()+1}-${d.getDate()}`)
+    return keys
+  }
+
+  const openNewRequest = () => setReqForm({start: toDateInput(TODAY), end: toDateInput(TODAY), reason:''})
+  const submitRequest = () => {
+    if (!reqForm.start || !reqForm.end) { alert('날짜를 선택해주세요'); return }
+    const keys = datesBetween(reqForm.start, reqForm.end)
+    if (keys.length===0) { alert('종료일이 시작일보다 빠를 수 없어요'); return }
+    const approvedKeys = new Set((vacData[effectiveTrainer]||[]).filter(k=>!isVacNote(k)))
+    const pendingKeys = new Set(myPendingRequests.flatMap(r=>datesBetween(r.start,r.end)))
+    if (keys.some(k=>approvedKeys.has(k)||pendingKeys.has(k))) { alert('이미 신청했거나 승인된 날짜가 포함돼 있어요.'); return }
+    if (keys.length > remain - pendingKeys.size) { alert(`신청하려는 ${keys.length}일이 남은 연차(${remain-pendingKeys.size}일)보다 많아요.`); return }
+    const req = {id:'vr'+Date.now(), trainer:effectiveTrainer, start:reqForm.start, end:reqForm.end, reason:reqForm.reason.trim(), status:'pending', requestedAt:Date.now()}
+    setVacRequests(list=>[...list, req])
+    setReqForm(null)
+    fetch('/api/notify-vacation-request', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({trainer:effectiveTrainer, start:reqForm.start, end:reqForm.end, days:keys.length})}).catch(()=>{})
+  }
+  const approveRequest = (req) => {
+    const keys = datesBetween(req.start, req.end)
+    setVacData(v=>({...v, [req.trainer]: [...new Set([...(v[req.trainer]||[]), ...keys])]}))
+    setVacRequests(list=>list.map(r=>r.id===req.id?{...r,status:'approved',decidedAt:Date.now()}:r))
+  }
+  const rejectRequest = (req) => {
+    if (!window.confirm(`${req.trainer}님의 휴가 신청을 거절할까요?`)) return
+    setVacRequests(list=>list.map(r=>r.id===req.id?{...r,status:'rejected',decidedAt:Date.now()}:r))
+  }
+
   const monthRecs = holRecs.filter(r=>{const p=r.date.split('-');return +p[0]===year&&+p[1]===month+1})
   const holTotal = monthRecs.reduce((a,r)=>a+recordBonusAmount(r),0)
   const fd = new Date(year,month,1).getDay()
@@ -42,6 +81,25 @@ export default function Schedule({role, myTrainer}) {
         <button className={`btn${tab==='vac'?' btn-g':''}`} onClick={()=>setTab('vac')}>🌴 휴가</button>
       </div>
       {tab==='vac'&&(
+        <>
+        {isOwner && allPendingRequests.length>0 && (
+          <div className="card" style={{marginBottom:14,background:'var(--amber-light)'}}>
+            <div className="card-title" style={{color:'var(--amber)'}}>🌴 승인 대기 중인 휴가 신청 <span style={{fontSize:11,fontWeight:400}}>{allPendingRequests.length}건</span></div>
+            {allPendingRequests.map(r=>{
+              const days = datesBetween(r.start,r.end).length
+              return (
+                <div key={r.id} style={{display:'flex',alignItems:'center',gap:10,padding:'8px 0',borderBottom:'0.5px solid var(--border)'}}>
+                  <div style={{flex:1,minWidth:0}}>
+                    <div style={{fontSize:13,fontWeight:500}}>{r.trainer} <span style={{fontWeight:400,color:'var(--text3)'}}>· {r.start===r.end?r.start:`${r.start} ~ ${r.end}`} ({days}일)</span></div>
+                    {r.reason && <div style={{fontSize:12,color:'var(--text2)',marginTop:2}}>📝 {r.reason}</div>}
+                  </div>
+                  <button className="btn btn-g" style={{padding:'6px 12px',fontSize:12,flexShrink:0}} onClick={()=>approveRequest(r)}>승인</button>
+                  <button className="btn btn-danger" style={{padding:'6px 12px',fontSize:12,flexShrink:0}} onClick={()=>rejectRequest(r)}>거절</button>
+                </div>
+              )
+            })}
+          </div>
+        )}
         <div className="grid-2">
           <div>
             {isOwner ? (
@@ -51,6 +109,7 @@ export default function Schedule({role, myTrainer}) {
             ) : (
               <div style={{fontSize:13,fontWeight:500,marginBottom:8}}>내 휴가: {myTrainer}</div>
             )}
+            <button className="btn btn-outline" style={{marginBottom:10}} onClick={openNewRequest}>+ 휴가 신청</button>
             <div style={{display:'flex',gap:10,flexWrap:'wrap',marginBottom:10}}>
               {TRAINERS.map(t=><div key={t.name} style={{display:'flex',alignItems:'center',gap:4,fontSize:11,color:'var(--text3)'}}><div style={{width:8,height:8,borderRadius:'50%',background:TRAINER_DOT_COLOR[t.name]}}></div>{t.name}</div>)}
             </div>
@@ -135,6 +194,19 @@ export default function Schedule({role, myTrainer}) {
             })}
           </div>
         </div>
+        {vacRequests.some(r=>r.trainer===effectiveTrainer) && (
+          <div className="card" style={{marginTop:16}}>
+            <div className="card-title">{effectiveTrainer} 휴가 신청 내역</div>
+            {vacRequests.filter(r=>r.trainer===effectiveTrainer).slice().sort((a,b)=>b.requestedAt-a.requestedAt).map(r=>(
+              <div key={r.id} style={{display:'flex',alignItems:'center',gap:8,padding:'7px 0',borderBottom:'0.5px solid var(--border)',fontSize:13}}>
+                <span style={{flex:1,fontWeight:500}}>{r.start===r.end?r.start:`${r.start} ~ ${r.end}`} <span style={{fontWeight:400,color:'var(--text3)'}}>({datesBetween(r.start,r.end).length}일)</span></span>
+                {r.reason && <span style={{fontSize:12,color:'var(--text3)'}}>📝 {r.reason}</span>}
+                <span className={`badge ${r.status==='approved'?'badge-g':r.status==='rejected'?'badge-r':'badge-o'}`}>{r.status==='approved'?'승인됨':r.status==='rejected'?'거절됨':'대기중'}</span>
+              </div>
+            ))}
+          </div>
+        )}
+        </>
       )}
       {tab==='hol'&&(
         <div>
@@ -188,6 +260,30 @@ export default function Schedule({role, myTrainer}) {
                 })}
               </div>
             </div>
+        </div>
+      )}
+      {reqForm&&(
+        <div className="modal-backdrop" onClick={e=>e.target===e.currentTarget&&setReqForm(null)}>
+          <div className="modal" style={{width:360}}>
+            <div className="modal-title">휴가 신청</div>
+            <div style={{fontSize:13,color:'var(--text3)',marginBottom:12}}>{effectiveTrainer}</div>
+            <div style={{marginBottom:10}}>
+              <label style={{fontSize:12,color:'var(--text3)',display:'block',marginBottom:4}}>시작일</label>
+              <input type="date" value={reqForm.start} onChange={e=>setReqForm(f=>({...f,start:e.target.value}))} style={{width:'100%'}}/>
+            </div>
+            <div style={{marginBottom:10}}>
+              <label style={{fontSize:12,color:'var(--text3)',display:'block',marginBottom:4}}>종료일</label>
+              <input type="date" value={reqForm.end} onChange={e=>setReqForm(f=>({...f,end:e.target.value}))} style={{width:'100%'}}/>
+            </div>
+            <div style={{marginBottom:14}}>
+              <label style={{fontSize:12,color:'var(--text3)',display:'block',marginBottom:4}}>사유 (선택)</label>
+              <input type="text" value={reqForm.reason} onChange={e=>setReqForm(f=>({...f,reason:e.target.value}))} placeholder="예: 가족 여행" style={{width:'100%'}}/>
+            </div>
+            <div className="modal-btns">
+              <button className="btn btn-outline" onClick={()=>setReqForm(null)}>취소</button>
+              <button className="btn btn-g" onClick={submitRequest}>신청하기</button>
+            </div>
+          </div>
         </div>
       )}
       {holModal&&(
