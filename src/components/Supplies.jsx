@@ -14,6 +14,7 @@ export default function Supplies() {
   const [form, setForm] = useState(null)
   const [uploading, setUploading] = useState(false)
   const [search, setSearch] = useState('')
+  const [preview, setPreview] = useState(null)
 
   const byCat = {}
   supplies.forEach(s => { (byCat[s.category] = byCat[s.category] || []).push(s) })
@@ -76,7 +77,7 @@ export default function Supplies() {
           <div style={{padding:'0 12px'}}>
             {filteredByCat[cat].map(s => (
               <div key={s.id} className="rrow" style={{gap:10,alignItems:'center',padding:'10px 0'}}>
-                {s.hasPhoto && <SupplyPhoto supplyId={s.id} style={{width:40,height:40,borderRadius:8,objectFit:'cover',flexShrink:0}}/>}
+                {s.hasPhoto && <SupplyPhoto supplyId={s.id} style={{width:40,height:40,borderRadius:8,objectFit:'cover',flexShrink:0,cursor:'pointer'}} onClick={setPreview}/>}
                 <div style={{flex:1,minWidth:0}}>
                   <div style={{fontSize:13,fontWeight:500}}>{s.name}</div>
                   <div style={{fontSize:12,color:'var(--text3)',marginTop:2}}>{s.location || '위치 정보 없음'}</div>
@@ -122,6 +123,11 @@ export default function Supplies() {
               <button className="btn btn-g" onClick={save}>저장</button>
             </div>
           </div>
+        </div>
+      )}
+      {preview && (
+        <div className="modal-backdrop" onClick={()=>setPreview(null)}>
+          <img src={preview} alt="비품 사진 미리보기" style={{maxWidth:'90vw',maxHeight:'90vh',borderRadius:8}}/>
         </div>
       )}
     </div>
