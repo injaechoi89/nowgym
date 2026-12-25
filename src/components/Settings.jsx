@@ -4,7 +4,7 @@ import { getHolBonusSettings, setHolBonusSettings, subscribeHolBonusSettings } f
 import { getPtHoursSettings, setPtHoursSettingsFor, subscribePtHoursSettings } from '../ptHoursSettings.js'
 import { useSyncedState } from '../useSyncedState.js'
 import { getSyncedValue, setSyncedValue } from '../docStore.js'
-import { EXERCISES_INIT, PRODUCTS_INIT, TRAINERS, TRAINER_FULL_NAME, TRAINER_PROFILE_STORE_KEY, TRAINER_PROFILE_INIT, SALARY_POLICY_INIT, VACATION_QUOTA_INIT } from '../data.js'
+import { EXERCISES_INIT, PRODUCTS_INIT, TRAINERS, TRAINER_FULL_NAME, TRAINER_PROFILE_STORE_KEY, TRAINER_PROFILE_INIT, CONSULT_SETTINGS_STORE_KEY, CONSULT_SETTINGS_INIT, SALARY_POLICY_INIT, VACATION_QUOTA_INIT } from '../data.js'
 import { readFileAsDataUrl, processImage } from '../photoUtils.js'
 import { exercisePhotoKey } from '../exercisePhotos.js'
 import { trainerPhotoKey } from '../trainerPhotos.js'
@@ -41,6 +41,7 @@ export default function Settings({ role, myTrainer }) {
   const [salaryForm, setSalaryForm] = useState(null)
   const [vacQuota, setVacQuota] = useSyncedState('nowgym-vacation-quota', VACATION_QUOTA_INIT)
   const [trainerProfiles, setTrainerProfiles] = useSyncedState(TRAINER_PROFILE_STORE_KEY, TRAINER_PROFILE_INIT)
+  const [consultSettings, setConsultSettings] = useSyncedState(CONSULT_SETTINGS_STORE_KEY, CONSULT_SETTINGS_INIT)
   const [tpForm, setTpForm] = useState(null)
   const [tpUploading, setTpUploading] = useState(false)
   const [pushStatus, setPushStatus] = useState('default')
@@ -449,6 +450,16 @@ export default function Settings({ role, myTrainer }) {
           </div>
           {isOwner ? (
           <>
+          <div className="card" style={{marginBottom:14}}>
+            <div className="card-title">PT 상담 예약 설정</div>
+            <p style={{fontSize:13,color:'var(--text3)',margin:'6px 0 14px'}}>
+              상담 예약자에게 카카오 알림톡으로 보낼 설문지 링크입니다. 설문지(구글 폼 등)를 먼저 만든 뒤 링크를 붙여넣어주세요.
+            </p>
+            <div style={{marginBottom:10}}>
+              <label style={{fontSize:12,color:'var(--text3)',display:'block',marginBottom:4}}>설문지 링크</label>
+              <input type="text" value={consultSettings.surveyUrl} onChange={e=>setConsultSettings(s=>({...s,surveyUrl:e.target.value}))} placeholder="https://forms.gle/..." style={{width:'100%'}}/>
+            </div>
+          </div>
           <div className="card" style={{marginBottom:14}}>
             <div style={{display:'flex',alignItems:'flex-start',justifyContent:'space-between',gap:10}}>
               <div className="card-title" style={{marginBottom:0}}>PT 상품 관리</div>

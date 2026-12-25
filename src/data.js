@@ -26,6 +26,12 @@ export const TRAINER_PROFILE_INIT = Object.fromEntries(TRAINERS.map(t => [t.name
 export const SUPPLY_CATEGORIES = ['탈의실 비품', '소모품', '청소용품', '기타']
 export const SUPPLIES_STORE_KEY = 'nowgym-supplies'
 export const SUPPLIES_INIT = []
+// PT 상담 예약. 아직 정식 회원이 아닌 상담 신청자를 기록하고, 카카오 알림톡으로
+// 설문지 링크 + 상담 안내를 자동 발송하기 위한 데이터입니다(발송 연동은 별도 설정 필요).
+export const CONSULT_STORE_KEY = 'nowgym-consult-bookings'
+export const CONSULT_INIT = []
+export const CONSULT_SETTINGS_STORE_KEY = 'nowgym-consult-settings'
+export const CONSULT_SETTINGS_INIT = { surveyUrl: '' }
 // 회원이 로그인 없이 본인 운동일지를 볼 수 있는 링크에 쓰는, 추측하기 어려운 토큰을 만듭니다.
 export function genToken(){
   return crypto.randomUUID ? crypto.randomUUID().replace(/-/g,'') : Math.random().toString(36).slice(2)+Date.now().toString(36)

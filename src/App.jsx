@@ -17,6 +17,7 @@ import ExerciseInfoView from './components/ExerciseInfoView.jsx'
 import ContractInfoView from './components/ContractInfoView.jsx'
 import TrainerProfileView from './components/TrainerProfileView.jsx'
 import Supplies from './components/Supplies.jsx'
+import ConsultBookings from './components/ConsultBookings.jsx'
 
 const MENU = [
   {id:'home', label:'홈', icon:'ti-home'},
@@ -24,6 +25,7 @@ const MENU = [
   {id:'pt', label:'PT 시간표', icon:'ti-barbell'},
   {id:'diary', label:'PT 운동 일지', icon:'ti-notebook'},
   {id:'contract', label:'PT회원 관리', icon:'ti-file-text'},
+  {id:'consult', label:'상담 예약', icon:'ti-phone-call'},
   {id:'schedule', label:'스케줄', icon:'ti-calendar'},
   {id:'salary', label:'급여 정산', icon:'ti-coin'},
   {id:'dashboard', label:'매출 대시보드', icon:'ti-chart-bar', ownerOnly:true},
@@ -31,8 +33,8 @@ const MENU = [
   {id:'settings', label:'설정', icon:'ti-settings'},
 ]
 
-const PAGES = {home:Home, task:Task, pt:PT, schedule:Schedule, salary:Salary, dashboard:Dashboard, diary:PTDiary, contract:PTContract, supplies:Supplies, settings:Settings}
-const PAGE_TITLES = {home:'홈', task:'과업 인증', pt:'PT 시간표', schedule:'스케줄', salary:'급여 정산', dashboard:'매출 대시보드', diary:'PT 운동 일지', contract:'PT회원 관리', supplies:'비품 위치', settings:'설정'}
+const PAGES = {home:Home, task:Task, pt:PT, schedule:Schedule, salary:Salary, dashboard:Dashboard, diary:PTDiary, contract:PTContract, consult:ConsultBookings, supplies:Supplies, settings:Settings}
+const PAGE_TITLES = {home:'홈', task:'과업 인증', pt:'PT 시간표', schedule:'스케줄', salary:'급여 정산', dashboard:'매출 대시보드', diary:'PT 운동 일지', contract:'PT회원 관리', consult:'상담 예약', supplies:'비품 위치', settings:'설정'}
 
 export default function App() {
   const [auth, setAuth] = useLocalStorage('nowgym-auth', null)
