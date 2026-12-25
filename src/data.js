@@ -22,6 +22,10 @@ export const FIXED_PT_INIT = {}
 export const TRAINER_PROFILE_STORE_KEY = 'nowgym-trainer-profiles'
 const emptyTrainerProfile = () => ({intro:'', tags:[], career:'', style:'', phone:'', blogUrl:'', instaUrl:''})
 export const TRAINER_PROFILE_INIT = Object.fromEntries(TRAINERS.map(t => [t.name, emptyTrainerProfile()]))
+// 센터 비품 위치. 사진은 용량 문제로 별도 문서에 저장합니다(supplyPhotos.js).
+export const SUPPLY_CATEGORIES = ['탈의실 비품', '소모품', '청소용품', '기타']
+export const SUPPLIES_STORE_KEY = 'nowgym-supplies'
+export const SUPPLIES_INIT = []
 // 회원이 로그인 없이 본인 운동일지를 볼 수 있는 링크에 쓰는, 추측하기 어려운 토큰을 만듭니다.
 export function genToken(){
   return crypto.randomUUID ? crypto.randomUUID().replace(/-/g,'') : Math.random().toString(36).slice(2)+Date.now().toString(36)
