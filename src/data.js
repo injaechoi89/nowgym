@@ -31,16 +31,16 @@ export const SUPPLIES_INIT = []
 // 데이터입니다(발송 연동은 별도 설정 필요).
 export const CONSULT_STORE_KEY = 'nowgym-consult-bookings'
 export const CONSULT_INIT = []
-// 상담 설문 질문은 종류(goal/health/preferred/note)는 고정이고, 문구만 설정에서 바꿀 수 있습니다.
-export const CONSULT_QUESTION_KEYS = ['goal', 'health', 'preferred', 'note']
+// 상담 설문 질문은 설정에서 자유롭게 추가·삭제·순서 변경할 수 있습니다. 회원이 제출한 답변은
+// 질문 문구를 그 자리에서 함께 저장해두므로, 나중에 질문을 바꿔도 예전 답변은 그대로 보입니다.
 export const CONSULT_SETTINGS_STORE_KEY = 'nowgym-consult-settings'
 export const CONSULT_SETTINGS_INIT = {
-  questions: {
-    goal: '운동 목적이 무엇인가요? (예: 체지방 감량, 근력 강화, 자세 교정 등)',
-    health: '부상 이력이나 지병이 있다면 알려주세요.',
-    preferred: '선호하는 요일/시간대가 있다면 알려주세요.',
-    note: '트레이너에게 전달하고 싶은 특이사항이 있다면 적어주세요.',
-  },
+  questions: [
+    {id: 'q1', label: '운동 목적이 무엇인가요? (예: 체지방 감량, 근력 강화, 자세 교정 등)'},
+    {id: 'q2', label: '부상 이력이나 지병이 있다면 알려주세요.'},
+    {id: 'q3', label: '선호하는 요일/시간대가 있다면 알려주세요.'},
+    {id: 'q4', label: '트레이너에게 전달하고 싶은 특이사항이 있다면 적어주세요.'},
+  ],
 }
 // 회원이 로그인 없이 본인 운동일지를 볼 수 있는 링크에 쓰는, 추측하기 어려운 토큰을 만듭니다.
 export function genToken(){

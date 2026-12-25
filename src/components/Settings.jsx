@@ -4,7 +4,7 @@ import { getHolBonusSettings, setHolBonusSettings, subscribeHolBonusSettings } f
 import { getPtHoursSettings, setPtHoursSettingsFor, subscribePtHoursSettings } from '../ptHoursSettings.js'
 import { useSyncedState } from '../useSyncedState.js'
 import { getSyncedValue, setSyncedValue } from '../docStore.js'
-import { EXERCISES_INIT, PRODUCTS_INIT, TRAINERS, TRAINER_FULL_NAME, TRAINER_PROFILE_STORE_KEY, TRAINER_PROFILE_INIT, CONSULT_QUESTION_KEYS, CONSULT_SETTINGS_STORE_KEY, CONSULT_SETTINGS_INIT, SALARY_POLICY_INIT, VACATION_QUOTA_INIT } from '../data.js'
+import { EXERCISES_INIT, PRODUCTS_INIT, TRAINERS, TRAINER_FULL_NAME, TRAINER_PROFILE_STORE_KEY, TRAINER_PROFILE_INIT, CONSULT_SETTINGS_STORE_KEY, CONSULT_SETTINGS_INIT, SALARY_POLICY_INIT, VACATION_QUOTA_INIT } from '../data.js'
 import { readFileAsDataUrl, processImage } from '../photoUtils.js'
 import { exercisePhotoKey } from '../exercisePhotos.js'
 import { trainerPhotoKey } from '../trainerPhotos.js'
@@ -12,7 +12,6 @@ import ExercisePhoto from './ExercisePhoto.jsx'
 import TrainerPhoto from './TrainerPhoto.jsx'
 import { enablePush, checkAndHealPush } from '../push.js'
 
-const CONSULT_QUESTION_LABEL_FALLBACK = {goal:'운동 목적', health:'부상/질환 이력', preferred:'선호 요일/시간', note:'특이사항'}
 
 // 설정 화면이 너무 길어서, 섹션마다 펼치기/닫기로 접을 수 있게 하는 공통 카드입니다.
 function Collapsible({ title, defaultOpen=false, children }) {
@@ -166,6 +165,23 @@ export default function Settings({ role, myTrainer }) {
     setTrainerProfiles(p => ({...p, [tpForm.trainer]: {intro:tpForm.intro, tags, career:tpForm.career, style:tpForm.style, phone:tpForm.phone, blogUrl:tpForm.blogUrl, instaUrl:tpForm.instaUrl}}))
     setSyncedValue(trainerPhotoKey(tpForm.trainer), '', tpForm.photo||'')
     setTpForm(null)
+  }
+
+  const updateConsultQuestion = (id, label) => setConsultSettings(s => ({...s, questions: s.questions.map(q => q.id===id ? {...q, label} : q)}))
+  const addConsultQuestion = () => setConsultSettings(s => ({...s, questions: [...s.questions, {id:'q'+Date.now(), label:''}]}))
+  const removeConsultQuestion = (id) => {
+    if (consultSettings.questions.length <= 1) { alert('최소 1개의 질문은 남아있어야 해요.'); return }
+    if (!window.confirm('이 질문을 삭제할까요?')) return
+    setConsultSettings(s => ({...s, questions: s.questions.filter(q => q.id !== id)}))
+  }
+  const moveConsultQuestion = (index, dir) => {
+    const ni = index + dir
+    if (ni < 0 || ni >= consultSettings.questions.length) return
+    setConsultSettings(s => {
+      const arr = [...s.questions]
+      ;[arr[index], arr[ni]] = [arr[ni], arr[index]]
+      return {...s, questions: arr}
+    })
   }
 
   const openNewProd = () => setProdForm(emptyProdForm())
@@ -461,13 +477,20 @@ export default function Settings({ role, myTrainer }) {
           {isOwner ? (
           <>
           <Collapsible title="PT 상담 예약 설문 문항">
+            <div style={{display:'flex',justifyContent:'flex-end',marginBottom:10}}>
+              <button className="btn btn-g" style={{padding:'6px 14px',fontSize:12,flexShrink:0}} onClick={addConsultQuestion}>+ 질문 추가</button>
+            </div>
             <p style={{fontSize:13,color:'var(--text3)',margin:'6px 0 14px'}}>
-              상담 예약자에게 카카오 알림톡으로 보내는 설문 페이지의 질문 문구입니다. 질문 종류는 고정이고, 문구만 자유롭게 바꿀 수 있어요.
+              상담 예약자에게 카카오 알림톡으로 보내는 설문 페이지의 질문입니다. 자유롭게 추가·삭제·순서 변경할 수 있어요.
             </p>
-            {CONSULT_QUESTION_KEYS.map(k=>(
-              <div key={k} style={{marginBottom:10}}>
-                <label style={{fontSize:12,color:'var(--text3)',display:'block',marginBottom:4}}>{CONSULT_QUESTION_LABEL_FALLBACK[k]}</label>
-                <input type="text" value={consultSettings.questions[k]} onChange={e=>setConsultSettings(s=>({...s,questions:{...s.questions,[k]:e.target.value}}))} style={{width:'100%'}}/>
+            {consultSettings.questions.map((q,i)=>(
+              <div key={q.id} className="rrow" style={{gap:8}}>
+                <div style={{display:'flex',flexDirection:'column',gap:0}}>
+                  <button disabled={i===0} style={{background:'transparent',border:'none',color:i===0?'var(--border)':'var(--text3)',cursor:i===0?'default':'pointer',fontSize:12,padding:'0 4px',lineHeight:1}} onClick={()=>moveConsultQuestion(i,-1)}>▲</button>
+                  <button disabled={i===consultSettings.questions.length-1} style={{background:'transparent',border:'none',color:i===consultSettings.questions.length-1?'var(--border)':'var(--text3)',cursor:i===consultSettings.questions.length-1?'default':'pointer',fontSize:12,padding:'0 4px',lineHeight:1}} onClick={()=>moveConsultQuestion(i,1)}>▼</button>
+                </div>
+                <input type="text" value={q.label} onChange={e=>updateConsultQuestion(q.id, e.target.value)} placeholder="질문 문구" style={{flex:1}}/>
+                <button className="btn btn-danger" style={{padding:'5px 10px',fontSize:12,flexShrink:0}} onClick={()=>removeConsultQuestion(q.id)}>삭제</button>
               </div>
             ))}
           </Collapsible>

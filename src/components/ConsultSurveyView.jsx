@@ -1,15 +1,13 @@
 import { useState } from 'react'
 import { useSyncedState } from '../useSyncedState.js'
-import { CONSULT_STORE_KEY, CONSULT_INIT, CONSULT_QUESTION_KEYS, CONSULT_SETTINGS_STORE_KEY, CONSULT_SETTINGS_INIT } from '../data.js'
-
-const emptyAnswers = () => ({goal:'', health:'', preferred:'', note:''})
+import { CONSULT_STORE_KEY, CONSULT_INIT, CONSULT_SETTINGS_STORE_KEY, CONSULT_SETTINGS_INIT } from '../data.js'
 
 // 상담 예약자가 로그인 없이, 카카오톡으로 받은 본인 전용 링크로 상담 전 설문을 작성하는 공개 화면입니다.
 export default function ConsultSurveyView({ token }) {
   const [bookings, setBookings] = useSyncedState(CONSULT_STORE_KEY, CONSULT_INIT)
   const [settings] = useSyncedState(CONSULT_SETTINGS_STORE_KEY, CONSULT_SETTINGS_INIT)
   const booking = bookings.find(b => b.token === token)
-  const [answers, setAnswers] = useState(emptyAnswers())
+  const [answers, setAnswers] = useState({})
   const [justSubmitted, setJustSubmitted] = useState(false)
 
   if (!booking) {
@@ -23,12 +21,17 @@ export default function ConsultSurveyView({ token }) {
     )
   }
 
+  // 답변을 질문 id가 아니라 "그때 그 질문 문구 + 값"으로 통째로 저장해둡니다. 나중에 원장님이
+  // 질문을 수정·삭제해도 이미 제출된 답변은 당시 그대로 안전하게 남아있게 하기 위함입니다.
   const submit = () => {
-    setBookings(list => list.map(b => b.id===booking.id ? {...b, answers, surveyCompletedAt: Date.now()} : b))
+    const snapshot = settings.questions
+      .map(q => ({label: q.label, value: (answers[q.id]||'').trim()}))
+      .filter(a => a.value)
+    setBookings(list => list.map(b => b.id===booking.id ? {...b, answers: snapshot, surveyCompletedAt: Date.now()} : b))
     setJustSubmitted(true)
   }
 
-  if (booking.answers || justSubmitted) {
+  if ((booking.answers && booking.answers.length>0) || justSubmitted) {
     return (
       <div style={{minHeight:'100vh',display:'flex',alignItems:'center',justifyContent:'center',padding:20,textAlign:'center',background:'var(--bg)'}}>
         <div>
@@ -48,10 +51,10 @@ export default function ConsultSurveyView({ token }) {
           <div style={{fontSize:13,color:'var(--text3)',marginTop:4}}>{booking.name}님, 상담 전 아래 내용을 작성해주세요.</div>
         </div>
         <div className="card">
-          {CONSULT_QUESTION_KEYS.map(k=>(
-            <div key={k} style={{marginBottom:16}}>
-              <label style={{fontSize:13,fontWeight:500,display:'block',marginBottom:6}}>{settings.questions[k]}</label>
-              <textarea value={answers[k]} onChange={e=>setAnswers(a=>({...a,[k]:e.target.value}))} rows={2} style={{width:'100%',boxSizing:'border-box'}}/>
+          {settings.questions.map(q=>(
+            <div key={q.id} style={{marginBottom:16}}>
+              <label style={{fontSize:13,fontWeight:500,display:'block',marginBottom:6}}>{q.label}</label>
+              <textarea value={answers[q.id]||''} onChange={e=>setAnswers(a=>({...a,[q.id]:e.target.value}))} rows={2} style={{width:'100%',boxSizing:'border-box'}}/>
             </div>
           ))}
           <button className="btn btn-g" style={{width:'100%',padding:12,fontSize:14,fontWeight:700}} onClick={submit}>제출하기</button>

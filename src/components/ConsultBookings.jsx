@@ -1,8 +1,7 @@
 import { useState } from 'react'
 import { useSyncedState } from '../useSyncedState.js'
-import { TRAINERS, CONSULT_STORE_KEY, CONSULT_INIT, CONSULT_QUESTION_KEYS, genToken } from '../data.js'
+import { TRAINERS, CONSULT_STORE_KEY, CONSULT_INIT, genToken } from '../data.js'
 
-const QUESTION_LABEL = {goal:'운동 목적', health:'부상/질환 이력', preferred:'선호 요일/시간', note:'특이사항'}
 const emptyForm = () => ({id:null, name:'', phone:'', trainer:TRAINERS[0].name, desiredAt:'', memo:''})
 
 // 아직 정식 PT회원으로 등록되기 전, 상담을 예약한 분을 기록하는 화면입니다. 예약마다 고유 토큰을
@@ -64,17 +63,17 @@ export default function ConsultBookings() {
               <div style={{fontSize:14,fontWeight:500,display:'flex',alignItems:'center',gap:6,flexWrap:'wrap'}}>
                 {b.name}
                 <span className={`badge ${b.status==='sent'?'badge-g':'badge-o'}`}>{b.status==='sent'?'발송완료':'발송대기'}</span>
-                <span className={`badge ${b.answers?'badge-g':'badge-b'}`}>{b.answers?'설문 완료':'설문 미작성'}</span>
+                <span className={`badge ${b.answers&&b.answers.length>0?'badge-g':'badge-b'}`}>{b.answers&&b.answers.length>0?'설문 완료':'설문 미작성'}</span>
               </div>
               <div style={{fontSize:12,color:'var(--text3)',marginTop:4}}>{b.phone} · {b.trainer} 트레이너</div>
               {b.desiredAt && <div style={{fontSize:12,color:'var(--text3)',marginTop:2}}>희망 상담: {b.desiredAt.replace('T',' ')}</div>}
               {b.memo && <div style={{fontSize:12,color:'var(--text2)',marginTop:4}}>📝 {b.memo}</div>}
-              {b.answers && (
+              {b.answers && b.answers.length>0 && (
                 <div style={{marginTop:8,padding:'8px 10px',background:'var(--surface1)',borderRadius:'var(--radius)'}}>
-                  {CONSULT_QUESTION_KEYS.map(k=>b.answers[k] && (
-                    <div key={k} style={{fontSize:12,marginBottom:4}}>
-                      <span style={{color:'var(--text3)'}}>{QUESTION_LABEL[k]}: </span>
-                      <span style={{color:'var(--text2)'}}>{b.answers[k]}</span>
+                  {b.answers.map((a,i)=>(
+                    <div key={i} style={{fontSize:12,marginBottom:4}}>
+                      <span style={{color:'var(--text3)'}}>{a.label}: </span>
+                      <span style={{color:'var(--text2)'}}>{a.value}</span>
                     </div>
                   ))}
                 </div>
