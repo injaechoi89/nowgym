@@ -4,7 +4,7 @@ import { getHolBonusSettings, setHolBonusSettings, subscribeHolBonusSettings } f
 import { getPtHoursSettings, setPtHoursSettingsFor, subscribePtHoursSettings } from '../ptHoursSettings.js'
 import { useSyncedState } from '../useSyncedState.js'
 import { getSyncedValue, setSyncedValue } from '../docStore.js'
-import { EXERCISES_INIT, PRODUCTS_INIT, TRAINERS, TRAINER_FULL_NAME, TRAINER_PROFILE_STORE_KEY, TRAINER_PROFILE_INIT, CONSULT_SETTINGS_STORE_KEY, CONSULT_SETTINGS_INIT, SALARY_POLICY_INIT, VACATION_QUOTA_INIT } from '../data.js'
+import { EXERCISES_INIT, PRODUCTS_INIT, TRAINERS, TRAINER_FULL_NAME, TRAINER_PROFILE_STORE_KEY, TRAINER_PROFILE_INIT, CONSULT_QUESTION_KEYS, CONSULT_SETTINGS_STORE_KEY, CONSULT_SETTINGS_INIT, SALARY_POLICY_INIT, VACATION_QUOTA_INIT } from '../data.js'
 import { readFileAsDataUrl, processImage } from '../photoUtils.js'
 import { exercisePhotoKey } from '../exercisePhotos.js'
 import { trainerPhotoKey } from '../trainerPhotos.js'
@@ -12,6 +12,7 @@ import ExercisePhoto from './ExercisePhoto.jsx'
 import TrainerPhoto from './TrainerPhoto.jsx'
 import { enablePush, checkAndHealPush } from '../push.js'
 
+const CONSULT_QUESTION_LABEL_FALLBACK = {goal:'운동 목적', health:'부상/질환 이력', preferred:'선호 요일/시간', note:'특이사항'}
 const emptyExForm = () => ({id:null,category:'',name:'',desc:'',imageUrl:'',videoUrl:''})
 const emptyProdForm = () => ({id:null,type:'full',name:'',count:'',weeks:'',price:''})
 const emptySalaryForm = () => ({
@@ -451,14 +452,16 @@ export default function Settings({ role, myTrainer }) {
           {isOwner ? (
           <>
           <div className="card" style={{marginBottom:14}}>
-            <div className="card-title">PT 상담 예약 설정</div>
+            <div className="card-title">PT 상담 예약 설문 문항</div>
             <p style={{fontSize:13,color:'var(--text3)',margin:'6px 0 14px'}}>
-              상담 예약자에게 카카오 알림톡으로 보낼 설문지 링크입니다. 설문지(구글 폼 등)를 먼저 만든 뒤 링크를 붙여넣어주세요.
+              상담 예약자에게 카카오 알림톡으로 보내는 설문 페이지의 질문 문구입니다. 질문 종류는 고정이고, 문구만 자유롭게 바꿀 수 있어요.
             </p>
-            <div style={{marginBottom:10}}>
-              <label style={{fontSize:12,color:'var(--text3)',display:'block',marginBottom:4}}>설문지 링크</label>
-              <input type="text" value={consultSettings.surveyUrl} onChange={e=>setConsultSettings(s=>({...s,surveyUrl:e.target.value}))} placeholder="https://forms.gle/..." style={{width:'100%'}}/>
-            </div>
+            {CONSULT_QUESTION_KEYS.map(k=>(
+              <div key={k} style={{marginBottom:10}}>
+                <label style={{fontSize:12,color:'var(--text3)',display:'block',marginBottom:4}}>{CONSULT_QUESTION_LABEL_FALLBACK[k]}</label>
+                <input type="text" value={consultSettings.questions[k]} onChange={e=>setConsultSettings(s=>({...s,questions:{...s.questions,[k]:e.target.value}}))} style={{width:'100%'}}/>
+              </div>
+            ))}
           </div>
           <div className="card" style={{marginBottom:14}}>
             <div style={{display:'flex',alignItems:'flex-start',justifyContent:'space-between',gap:10}}>

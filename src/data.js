@@ -27,11 +27,21 @@ export const SUPPLY_CATEGORIES = ['탈의실 비품', '소모품', '청소용품
 export const SUPPLIES_STORE_KEY = 'nowgym-supplies'
 export const SUPPLIES_INIT = []
 // PT 상담 예약. 아직 정식 회원이 아닌 상담 신청자를 기록하고, 카카오 알림톡으로
-// 설문지 링크 + 상담 안내를 자동 발송하기 위한 데이터입니다(발송 연동은 별도 설정 필요).
+// 설문지 링크(앱 안에서 바로 만든 공개 설문 페이지) + 상담 안내를 자동 발송하기 위한
+// 데이터입니다(발송 연동은 별도 설정 필요).
 export const CONSULT_STORE_KEY = 'nowgym-consult-bookings'
 export const CONSULT_INIT = []
+// 상담 설문 질문은 종류(goal/health/preferred/note)는 고정이고, 문구만 설정에서 바꿀 수 있습니다.
+export const CONSULT_QUESTION_KEYS = ['goal', 'health', 'preferred', 'note']
 export const CONSULT_SETTINGS_STORE_KEY = 'nowgym-consult-settings'
-export const CONSULT_SETTINGS_INIT = { surveyUrl: '' }
+export const CONSULT_SETTINGS_INIT = {
+  questions: {
+    goal: '운동 목적이 무엇인가요? (예: 체지방 감량, 근력 강화, 자세 교정 등)',
+    health: '부상 이력이나 지병이 있다면 알려주세요.',
+    preferred: '선호하는 요일/시간대가 있다면 알려주세요.',
+    note: '트레이너에게 전달하고 싶은 특이사항이 있다면 적어주세요.',
+  },
+}
 // 회원이 로그인 없이 본인 운동일지를 볼 수 있는 링크에 쓰는, 추측하기 어려운 토큰을 만듭니다.
 export function genToken(){
   return crypto.randomUUID ? crypto.randomUUID().replace(/-/g,'') : Math.random().toString(36).slice(2)+Date.now().toString(36)

@@ -18,6 +18,7 @@ import ContractInfoView from './components/ContractInfoView.jsx'
 import TrainerProfileView from './components/TrainerProfileView.jsx'
 import Supplies from './components/Supplies.jsx'
 import ConsultBookings from './components/ConsultBookings.jsx'
+import ConsultSurveyView from './components/ConsultSurveyView.jsx'
 
 const MENU = [
   {id:'home', label:'홈', icon:'ti-home'},
@@ -66,6 +67,10 @@ export default function App() {
   const trainerName = urlParams.get('trainer')
   if (trainerName) {
     return <TrainerProfileView name={trainerName} />
+  }
+  const consultToken = urlParams.get('consult')
+  if (consultToken) {
+    return <ConsultSurveyView token={consultToken} />
   }
 
   if (!auth) {

@@ -1,14 +1,15 @@
 import { useState } from 'react'
 import { useSyncedState } from '../useSyncedState.js'
-import { TRAINERS, CONSULT_STORE_KEY, CONSULT_INIT, CONSULT_SETTINGS_STORE_KEY, CONSULT_SETTINGS_INIT } from '../data.js'
+import { TRAINERS, CONSULT_STORE_KEY, CONSULT_INIT, CONSULT_QUESTION_KEYS, genToken } from '../data.js'
 
+const QUESTION_LABEL = {goal:'운동 목적', health:'부상/질환 이력', preferred:'선호 요일/시간', note:'특이사항'}
 const emptyForm = () => ({id:null, name:'', phone:'', trainer:TRAINERS[0].name, desiredAt:'', memo:''})
 
-// 아직 정식 PT회원으로 등록되기 전, 상담을 예약한 분을 기록하는 화면입니다. "카카오 알림 발송"
-// 버튼은 알림톡 발송대행사 연동(서버의 /api/send-consult-alimtalk)이 설정돼야 실제로 동작합니다.
+// 아직 정식 PT회원으로 등록되기 전, 상담을 예약한 분을 기록하는 화면입니다. 예약마다 고유 토큰을
+// 가진 설문 페이지가 자동으로 생기고(ConsultSurveyView), "카카오 알림 발송" 버튼은 알림톡
+// 발송대행사 연동(서버의 /api/send-consult-alimtalk)이 설정돼야 실제로 동작합니다.
 export default function ConsultBookings() {
   const [bookings, setBookings] = useSyncedState(CONSULT_STORE_KEY, CONSULT_INIT)
-  const [consultSettings] = useSyncedState(CONSULT_SETTINGS_STORE_KEY, CONSULT_SETTINGS_INIT)
   const [form, setForm] = useState(null)
   const [sendingId, setSendingId] = useState(null)
 
@@ -20,7 +21,8 @@ export default function ConsultBookings() {
     if (!form.name.trim()) { alert('이름을 입력해주세요'); return }
     if (!form.phone.trim()) { alert('연락처를 입력해주세요'); return }
     const id = form.id || 'cb'+Date.now()
-    const nb = {id, name:form.name.trim(), phone:form.phone.trim(), trainer:form.trainer, desiredAt:form.desiredAt, memo:form.memo, status: form.id ? (bookings.find(x=>x.id===form.id)?.status||'pending') : 'pending'}
+    const existing = bookings.find(x=>x.id===form.id)
+    const nb = {id, name:form.name.trim(), phone:form.phone.trim(), trainer:form.trainer, desiredAt:form.desiredAt, memo:form.memo, status: existing?.status||'pending', token: existing?.token || genToken(), answers: existing?.answers, surveyCompletedAt: existing?.surveyCompletedAt}
     setBookings(list => form.id ? list.map(x => x.id===form.id ? nb : x) : [...list, nb])
     setForm(null)
   }
@@ -32,10 +34,11 @@ export default function ConsultBookings() {
   const sendAlimtalk = async (b) => {
     setSendingId(b.id)
     try {
+      const surveyUrl = `${window.location.origin}${window.location.pathname}?consult=${b.token}`
       const res = await fetch('/api/send-consult-alimtalk', {
         method: 'POST',
         headers: {'Content-Type':'application/json'},
-        body: JSON.stringify({name:b.name, phone:b.phone, trainer:b.trainer, desiredAt:b.desiredAt, surveyUrl:consultSettings.surveyUrl}),
+        body: JSON.stringify({name:b.name, phone:b.phone, trainer:b.trainer, desiredAt:b.desiredAt, surveyUrl}),
       })
       const data = await res.json().catch(()=>({}))
       if (!res.ok) { alert(data.error || '발송에 실패했어요.'); return }
@@ -53,23 +56,29 @@ export default function ConsultBookings() {
       <div style={{display:'flex',justifyContent:'flex-end',marginBottom:14}}>
         <button className="btn btn-g" onClick={openNew}>+ 상담 예약 추가</button>
       </div>
-      {!consultSettings.surveyUrl && (
-        <div className="card" style={{marginBottom:14,background:'var(--amber-light)'}}>
-          <div style={{fontSize:13,color:'var(--amber)'}}>⚠️ 설정 &gt; 일반 설정에서 설문지 링크를 먼저 등록해주세요.</div>
-        </div>
-      )}
       {sorted.length===0 && <div className="empty-state">등록된 상담 예약이 없어요.</div>}
       {sorted.map(b => (
         <div key={b.id} className="card" style={{marginBottom:10}}>
           <div style={{display:'flex',alignItems:'flex-start',justifyContent:'space-between',gap:10}}>
             <div>
-              <div style={{fontSize:14,fontWeight:500,display:'flex',alignItems:'center',gap:6}}>
+              <div style={{fontSize:14,fontWeight:500,display:'flex',alignItems:'center',gap:6,flexWrap:'wrap'}}>
                 {b.name}
                 <span className={`badge ${b.status==='sent'?'badge-g':'badge-o'}`}>{b.status==='sent'?'발송완료':'발송대기'}</span>
+                <span className={`badge ${b.answers?'badge-g':'badge-b'}`}>{b.answers?'설문 완료':'설문 미작성'}</span>
               </div>
               <div style={{fontSize:12,color:'var(--text3)',marginTop:4}}>{b.phone} · {b.trainer} 트레이너</div>
               {b.desiredAt && <div style={{fontSize:12,color:'var(--text3)',marginTop:2}}>희망 상담: {b.desiredAt.replace('T',' ')}</div>}
               {b.memo && <div style={{fontSize:12,color:'var(--text2)',marginTop:4}}>📝 {b.memo}</div>}
+              {b.answers && (
+                <div style={{marginTop:8,padding:'8px 10px',background:'var(--surface1)',borderRadius:'var(--radius)'}}>
+                  {CONSULT_QUESTION_KEYS.map(k=>b.answers[k] && (
+                    <div key={k} style={{fontSize:12,marginBottom:4}}>
+                      <span style={{color:'var(--text3)'}}>{QUESTION_LABEL[k]}: </span>
+                      <span style={{color:'var(--text2)'}}>{b.answers[k]}</span>
+                    </div>
+                  ))}
+                </div>
+              )}
             </div>
             <div style={{display:'flex',gap:6,flexShrink:0}}>
               <button className="btn btn-outline" style={{padding:'5px 10px',fontSize:12}} onClick={()=>openEdit(b)}>수정</button>
