@@ -13,6 +13,20 @@ import TrainerPhoto from './TrainerPhoto.jsx'
 import { enablePush, checkAndHealPush } from '../push.js'
 
 const CONSULT_QUESTION_LABEL_FALLBACK = {goal:'운동 목적', health:'부상/질환 이력', preferred:'선호 요일/시간', note:'특이사항'}
+
+// 설정 화면이 너무 길어서, 섹션마다 펼치기/닫기로 접을 수 있게 하는 공통 카드입니다.
+function Collapsible({ title, defaultOpen=false, children }) {
+  const [open, setOpen] = useState(defaultOpen)
+  return (
+    <div className="card" style={{marginBottom:14}}>
+      <div className="card-title" style={{cursor:'pointer',marginBottom:open?14:0}} onClick={()=>setOpen(o=>!o)}>
+        <span>{title}</span>
+        <span style={{fontSize:11,color:'var(--text3)',fontWeight:400}}>{open?'닫기 ▲':'펼치기 ▼'}</span>
+      </div>
+      {open && children}
+    </div>
+  )
+}
 const emptyExForm = () => ({id:null,category:'',name:'',desc:'',imageUrl:'',videoUrl:''})
 const emptyProdForm = () => ({id:null,type:'full',name:'',count:'',weeks:'',price:''})
 const emptySalaryForm = () => ({
@@ -215,8 +229,7 @@ export default function Settings({ role, myTrainer }) {
         <button className={`btn ${tab==='general'?'btn-g':'btn-outline'}`} onClick={()=>setTab('general')}>일반 설정</button>
       </div>
       {tab==='trainers' && (
-      <div className="card" style={{marginBottom:14}}>
-        <div className="card-title">트레이너 프로필</div>
+      <Collapsible title="트레이너 프로필" defaultOpen>
         <p style={{fontSize:13,color:'var(--text3)',margin:'6px 0 14px'}}>
           회원이 지인에게 공유할 수 있는 트레이너 소개 페이지입니다. 사진·소개·전문분야·경력·지도 스타일·연락처·블로그/인스타 링크를 등록할 수 있어요.
         </p>
@@ -235,7 +248,7 @@ export default function Settings({ role, myTrainer }) {
             </div>
           )
         })}
-      </div>
+      </Collapsible>
       )}
       {tpForm && (
         <div className="modal-backdrop" onClick={e=>e.target===e.currentTarget&&setTpForm(null)}>
@@ -288,9 +301,8 @@ export default function Settings({ role, myTrainer }) {
         </div>
       )}
       {tab==='exercises' && (
-      <div className="card" style={{marginBottom:14}}>
-        <div style={{display:'flex',alignItems:'flex-start',justifyContent:'space-between',gap:10}}>
-          <div className="card-title" style={{marginBottom:0}}>운동 종목 관리</div>
+      <Collapsible title="운동 종목 관리" defaultOpen>
+        <div style={{display:'flex',justifyContent:'flex-end',marginBottom:10}}>
           <button className="btn btn-g" style={{padding:'6px 14px',fontSize:12,flexShrink:0}} onClick={openNewEx}>+ 종목 추가</button>
         </div>
         <p style={{fontSize:13,color:'var(--text3)',margin:'6px 0 14px'}}>
@@ -380,12 +392,11 @@ export default function Settings({ role, myTrainer }) {
             </div>
           </div>
         )}
-      </div>
+      </Collapsible>
       )}
       {tab==='general' && (
         <>
-          <div className="card" style={{marginBottom:14}}>
-            <div className="card-title">내 로그인 비밀번호 변경</div>
+          <Collapsible title="내 로그인 비밀번호 변경">
             <p style={{fontSize:13,color:'var(--text3)',marginBottom:14}}>
               로그인에 사용하는 4자리 PIN을 변경합니다.
             </p>
@@ -403,9 +414,8 @@ export default function Settings({ role, myTrainer }) {
               />
               <button className="btn btn-g" style={{padding:'6px 14px',fontSize:12}} onClick={()=>save(myIdentity)}>변경</button>
             </div>
-          </div>
-          <div className="card" style={{marginBottom:14}}>
-            <div className="card-title">🔔 알림 받기</div>
+          </Collapsible>
+          <Collapsible title="🔔 알림 받기">
             <p style={{fontSize:13,color:'var(--text3)',marginBottom:14}}>
               오늘 PT 일정, 과업 인증 알림, 휴일근무 안내 등을 이 기기로 푸시 알림 받을 수 있어요. 한 번만 켜두면 돼요.
             </p>
@@ -424,9 +434,8 @@ export default function Settings({ role, myTrainer }) {
             ) : (
               <button className="btn btn-g" disabled={pushBusy} onClick={onEnablePush}>{pushBusy?'설정 중...':'이 기기에서 알림 켜기'}</button>
             )}
-          </div>
-          <div className="card" style={{marginBottom:14}}>
-            <div className="card-title">PT 시간표 운영시간</div>
+          </Collapsible>
+          <Collapsible title="PT 시간표 운영시간">
             <p style={{fontSize:13,color:'var(--text3)',marginBottom:14}}>
               PT 시간표에 표시되는 하루 시작/끝 시간입니다. 트레이너마다 근무시간이 다르면 각자 따로 설정할 수 있어요. 30분 단위로 칸이 생성됩니다.
             </p>
@@ -448,11 +457,10 @@ export default function Settings({ role, myTrainer }) {
                 </div>
               )
             })}
-          </div>
+          </Collapsible>
           {isOwner ? (
           <>
-          <div className="card" style={{marginBottom:14}}>
-            <div className="card-title">PT 상담 예약 설문 문항</div>
+          <Collapsible title="PT 상담 예약 설문 문항">
             <p style={{fontSize:13,color:'var(--text3)',margin:'6px 0 14px'}}>
               상담 예약자에게 카카오 알림톡으로 보내는 설문 페이지의 질문 문구입니다. 질문 종류는 고정이고, 문구만 자유롭게 바꿀 수 있어요.
             </p>
@@ -462,10 +470,9 @@ export default function Settings({ role, myTrainer }) {
                 <input type="text" value={consultSettings.questions[k]} onChange={e=>setConsultSettings(s=>({...s,questions:{...s.questions,[k]:e.target.value}}))} style={{width:'100%'}}/>
               </div>
             ))}
-          </div>
-          <div className="card" style={{marginBottom:14}}>
-            <div style={{display:'flex',alignItems:'flex-start',justifyContent:'space-between',gap:10}}>
-              <div className="card-title" style={{marginBottom:0}}>PT 상품 관리</div>
+          </Collapsible>
+          <Collapsible title="PT 상품 관리">
+            <div style={{display:'flex',justifyContent:'flex-end',marginBottom:10}}>
               <button className="btn btn-g" style={{padding:'6px 14px',fontSize:12,flexShrink:0}} onClick={openNewProd}>+ 상품 추가</button>
             </div>
             <p style={{fontSize:13,color:'var(--text3)',margin:'6px 0 14px'}}>
@@ -518,10 +525,9 @@ export default function Settings({ role, myTrainer }) {
                 </div>
               </div>
             )}
-          </div>
-          <div className="card" style={{marginBottom:14}}>
-            <div style={{display:'flex',alignItems:'flex-start',justifyContent:'space-between',gap:10}}>
-              <div className="card-title" style={{marginBottom:0}}>트레이너 급여 관리</div>
+          </Collapsible>
+          <Collapsible title="트레이너 급여 관리">
+            <div style={{display:'flex',justifyContent:'flex-end',marginBottom:10}}>
               <button className="btn btn-g" style={{padding:'6px 14px',fontSize:12,flexShrink:0}} onClick={openNewSalaryPolicy}>+ 급여 변경 추가</button>
             </div>
             <p style={{fontSize:13,color:'var(--text3)',margin:'6px 0 14px'}}>
@@ -570,9 +576,8 @@ export default function Settings({ role, myTrainer }) {
                 </div>
               </div>
             )}
-          </div>
-          <div className="card" style={{marginBottom:14}}>
-            <div className="card-title">근무 추가금 설정</div>
+          </Collapsible>
+          <Collapsible title="근무 추가금 설정">
             <p style={{fontSize:13,color:'var(--text3)',marginBottom:14}}>
               스케줄 &gt; 휴일근무에서 등록하는 근무 유형별 추가금입니다. 정상근무는 항상 추가금이 없습니다.
             </p>
@@ -588,9 +593,8 @@ export default function Settings({ role, myTrainer }) {
               <span style={{fontSize:13,color:'var(--text3)'}}>원</span>
             </div>
             <button className="btn btn-g" style={{marginTop:10}} onClick={saveHolSettings}>추가금 저장</button>
-          </div>
-          <div className="card" style={{marginBottom:14}}>
-            <div className="card-title">선생님별 연차 일수</div>
+          </Collapsible>
+          <Collapsible title="선생님별 연차 일수">
             <p style={{fontSize:13,color:'var(--text3)',marginBottom:14}}>
               스케줄 &gt; 휴가에서 각 트레이너가 사용할 수 있는 연간 휴가 일수입니다. 트레이너마다 다르게 설정할 수 있어요.
             </p>
@@ -601,9 +605,8 @@ export default function Settings({ role, myTrainer }) {
                 <span style={{fontSize:13,color:'var(--text3)'}}>일</span>
               </div>
             ))}
-          </div>
-          <div className="card">
-            <div className="card-title">전체 로그인 PIN 관리</div>
+          </Collapsible>
+          <Collapsible title="전체 로그인 PIN 관리">
             <p style={{fontSize:13,color:'var(--text3)',marginBottom:14}}>
               각 트레이너/원장님의 로그인 PIN을 새로 설정할 수 있습니다. 기존 PIN을 몰라도 바꿀 수 있어요 — 잊어버렸을 때 여기서 새 PIN으로 바꿔주세요.
             </p>
@@ -623,7 +626,7 @@ export default function Settings({ role, myTrainer }) {
                 <button className="btn btn-g" style={{padding:'6px 14px',fontSize:12}} onClick={()=>save(id)}>변경</button>
               </div>
             ))}
-          </div>
+          </Collapsible>
           </>
           ) : (
             <div className="card" style={{textAlign:'center',padding:'2rem 1rem',color:'var(--text3)'}}>
