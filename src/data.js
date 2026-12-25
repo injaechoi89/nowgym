@@ -35,6 +35,7 @@ export const CONSULT_INIT = []
 // 질문 문구를 그 자리에서 함께 저장해두므로, 나중에 질문을 바꿔도 예전 답변은 그대로 보입니다.
 export const CONSULT_SETTINGS_STORE_KEY = 'nowgym-consult-settings'
 export const CONSULT_SETTINGS_INIT = {
+  intro: '회원님께 보다 세심하고 맞춤화된 PT 상담을 제공하기 위한 사전 설문입니다.\n\n작성해 주신 내용을 바탕으로 회원님의 운동 목적과 현재 상태를 이해하고, 회원님에게 적합한 운동 방향을 함께 찾아가겠습니다.\n\n부담 없이 편하게 작성해 주세요. :)',
   questions: [
     {id: 'q1', label: '운동 목적이 무엇인가요? (예: 체지방 감량, 근력 강화, 자세 교정 등)'},
     {id: 'q2', label: '부상 이력이나 지병이 있다면 알려주세요.'},

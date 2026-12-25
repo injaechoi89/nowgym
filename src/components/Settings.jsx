@@ -477,12 +477,17 @@ export default function Settings({ role, myTrainer }) {
           {isOwner ? (
           <>
           <Collapsible title="PT 상담 예약 설문 문항">
-            <div style={{display:'flex',justifyContent:'flex-end',marginBottom:10}}>
+            <p style={{fontSize:13,color:'var(--text3)',margin:'6px 0 14px'}}>
+              상담 예약자에게 카카오 알림톡으로 보내는 설문 페이지의 내용입니다.
+            </p>
+            <div style={{marginBottom:14}}>
+              <label style={{fontSize:12,color:'var(--text3)',display:'block',marginBottom:4}}>안내 문구 <span style={{fontWeight:400}}>(설문 맨 위에 보여요)</span></label>
+              <textarea value={consultSettings.intro} onChange={e=>setConsultSettings(s=>({...s,intro:e.target.value}))} rows={4} style={{width:'100%',boxSizing:'border-box'}}/>
+            </div>
+            <div style={{display:'flex',justifyContent:'space-between',alignItems:'center',marginBottom:10}}>
+              <label style={{fontSize:12,color:'var(--text3)'}}>질문 목록</label>
               <button className="btn btn-g" style={{padding:'6px 14px',fontSize:12,flexShrink:0}} onClick={addConsultQuestion}>+ 질문 추가</button>
             </div>
-            <p style={{fontSize:13,color:'var(--text3)',margin:'6px 0 14px'}}>
-              상담 예약자에게 카카오 알림톡으로 보내는 설문 페이지의 질문입니다. 자유롭게 추가·삭제·순서 변경할 수 있어요.
-            </p>
             {consultSettings.questions.map((q,i)=>(
               <div key={q.id} className="rrow" style={{gap:8}}>
                 <div style={{display:'flex',flexDirection:'column',gap:0}}>

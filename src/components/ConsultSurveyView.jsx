@@ -50,6 +50,11 @@ export default function ConsultSurveyView({ token }) {
           <div style={{fontSize:20,fontWeight:600}}>🏋️ 나우짐 PT 상담 설문</div>
           <div style={{fontSize:13,color:'var(--text3)',marginTop:4}}>{booking.name}님, 상담 전 아래 내용을 작성해주세요.</div>
         </div>
+        {settings.intro && (
+          <div className="card" style={{marginBottom:14}}>
+            <p style={{fontSize:13,color:'var(--text2)',lineHeight:1.7,whiteSpace:'pre-wrap',margin:0}}>{settings.intro}</p>
+          </div>
+        )}
         <div className="card">
           {settings.questions.map(q=>(
             <div key={q.id} style={{marginBottom:16}}>
