@@ -18,6 +18,22 @@ export const VACATION_QUOTA_INIT = {정우:12, 준혁:12, 건호:12, 인재:12}
 // 실제 사용 휴가(VAC_DATA)에 그대로 반영됩니다.
 export const VACATION_REQUESTS_STORE_KEY = 'nowgym-vacation-requests'
 export const VACATION_REQUESTS_INIT = []
+// "2026-12-5" 형태(월·일 앞에 0 없음) 날짜 키를, vacData/달력이 쓰는 형식 그대로 범위로 펼칩니다.
+export function datesBetween(startStr, endStr) {
+  const [sy,sm,sd] = startStr.split('-').map(Number)
+  const [ey,em,ed] = endStr.split('-').map(Number)
+  const start = new Date(sy,sm-1,sd), end = new Date(ey,em-1,ed)
+  const keys = []
+  for (let d=new Date(start); d<=end; d.setDate(d.getDate()+1)) keys.push(`${d.getFullYear()}-${d.getMonth()+1}-${d.getDate()}`)
+  return keys
+}
+export function dateDow(dateStr) {
+  const [y,m,d] = dateStr.split('-').map(Number)
+  return WD[new Date(y,m-1,d).getDay()]
+}
+export function formatVacPeriod(start, end) {
+  return start===end ? `${start} (${dateDow(start)})` : `${start}(${dateDow(start)}) ~ ${end}(${dateDow(end)})`
+}
 // 상담 때 합의한 "기본" PT 요일·시간 템플릿. 실제 주간 시간표(PT_DATA)는 회원 사정으로 자주
 // 바뀌는데, 이건 그와 별개로 요일(월=0~일=6) 기준으로 저장해서 매주 참고하거나 그대로 채울 수 있게 합니다.
 export const FIXED_PT_STORE_KEY = 'nowgym-pt-fixed-schedule'

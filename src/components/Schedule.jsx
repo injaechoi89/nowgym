@@ -1,6 +1,6 @@
 import {useState} from 'react'
 import {useSyncedState} from '../useSyncedState.js'
-import {TODAY,ML,WD,TRAINERS,VAC_DATA,VAC_LEGACY_NOTE,isVacNote,vacationEntriesInYear,HOL_RECORDS_INIT,VACATION_QUOTA_INIT,VACATION_REQUESTS_STORE_KEY,VACATION_REQUESTS_INIT,fmt,fmtDate,toDateInput,isPast} from '../data.js'
+import {TODAY,ML,WD,TRAINERS,VAC_DATA,VAC_LEGACY_NOTE,isVacNote,vacationEntriesInYear,HOL_RECORDS_INIT,VACATION_QUOTA_INIT,VACATION_REQUESTS_STORE_KEY,VACATION_REQUESTS_INIT,datesBetween,formatVacPeriod,fmt,fmtDate,toDateInput,isPast} from '../data.js'
 import {HOL_TYPES,HOL_TYPE_COLOR,holidayBonusAmount,recordBonusAmount,holidayLabel} from '../holSettings.js'
 const holAmt = holidayBonusAmount
 const holLbl = holidayLabel
@@ -35,16 +35,6 @@ export default function Schedule({role, myTrainer}) {
   const remain = quota-used-upcoming
   const myPendingRequests = vacRequests.filter(r=>r.trainer===effectiveTrainer && r.status==='pending')
   const allPendingRequests = vacRequests.filter(r=>r.status==='pending').sort((a,b)=>a.requestedAt-b.requestedAt)
-
-  // "2026-12-5" 형태(월·일 앞에 0 없음)로 vacData/달력이 쓰는 키와 똑같이 맞춰서 날짜 범위를 펼칩니다.
-  const datesBetween = (startStr, endStr) => {
-    const [sy,sm,sd] = startStr.split('-').map(Number)
-    const [ey,em,ed] = endStr.split('-').map(Number)
-    const start = new Date(sy,sm-1,sd), end = new Date(ey,em-1,ed)
-    const keys = []
-    for (let d=new Date(start); d<=end; d.setDate(d.getDate()+1)) keys.push(`${d.getFullYear()}-${d.getMonth()+1}-${d.getDate()}`)
-    return keys
-  }
 
   const openNewRequest = () => setReqForm({start: toDateInput(TODAY), end: toDateInput(TODAY)})
   const submitRequest = () => {
@@ -95,7 +85,7 @@ export default function Schedule({role, myTrainer}) {
               return (
                 <div key={r.id} style={{display:'flex',alignItems:'center',gap:10,padding:'8px 0',borderBottom:'0.5px solid var(--border)'}}>
                   <div style={{flex:1,minWidth:0}}>
-                    <div style={{fontSize:13,fontWeight:500}}>{r.trainer} <span style={{fontWeight:400,color:'var(--text3)'}}>· {r.start===r.end?r.start:`${r.start} ~ ${r.end}`} ({days}일)</span></div>
+                    <div style={{fontSize:13,fontWeight:500}}>{r.trainer} <span style={{fontWeight:400,color:'var(--text3)'}}>· {formatVacPeriod(r.start,r.end)} ({days}일)</span></div>
                   </div>
                   <button className="btn btn-g" style={{padding:'6px 12px',fontSize:12,flexShrink:0}} onClick={()=>approveRequest(r)}>승인</button>
                   <button className="btn btn-danger" style={{padding:'6px 12px',fontSize:12,flexShrink:0}} onClick={()=>rejectRequest(r)}>거절</button>
@@ -203,7 +193,7 @@ export default function Schedule({role, myTrainer}) {
             <div className="card-title">{effectiveTrainer} 휴가 신청 내역</div>
             {vacRequests.filter(r=>r.trainer===effectiveTrainer).slice().sort((a,b)=>b.requestedAt-a.requestedAt).map(r=>(
               <div key={r.id} style={{display:'flex',alignItems:'center',gap:8,padding:'7px 0',borderBottom:'0.5px solid var(--border)',fontSize:13}}>
-                <span style={{flex:1,fontWeight:500}}>{r.start===r.end?r.start:`${r.start} ~ ${r.end}`} <span style={{fontWeight:400,color:'var(--text3)'}}>({datesBetween(r.start,r.end).length}일)</span></span>
+                <span style={{flex:1,fontWeight:500}}>{formatVacPeriod(r.start,r.end)} <span style={{fontWeight:400,color:'var(--text3)'}}>({datesBetween(r.start,r.end).length}일)</span></span>
                 <span className={`badge ${r.status==='approved'?'badge-g':r.status==='rejected'?'badge-r':'badge-o'}`}>{r.status==='approved'?'승인됨':r.status==='rejected'?'거절됨':'대기중'}</span>
               </div>
             ))}

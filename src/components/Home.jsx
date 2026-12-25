@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { TRAINERS, TODAY, PT_MEMBERS_INIT, PT_DATA, HOL_RECORDS_INIT, SALARY_POLICY_INIT, PT_INSEN_POLICY_INIT, VAC_DATA, VACATION_QUOTA_INIT, WORKOUT_LOGS_STORE_KEY, WORKOUT_LOGS_INIT, fmt, fmtM, fmtDate, ML, ptInsenFor, ptInsenPolicyFor, calcTrainerSalaryForMonth, addWeeks, genToken } from '../data.js'
+import { TRAINERS, TODAY, PT_MEMBERS_INIT, PT_DATA, HOL_RECORDS_INIT, SALARY_POLICY_INIT, PT_INSEN_POLICY_INIT, VAC_DATA, VACATION_QUOTA_INIT, VACATION_REQUESTS_STORE_KEY, VACATION_REQUESTS_INIT, datesBetween, formatVacPeriod, WORKOUT_LOGS_STORE_KEY, WORKOUT_LOGS_INIT, fmt, fmtM, fmtDate, ML, ptInsenFor, ptInsenPolicyFor, calcTrainerSalaryForMonth, addWeeks, genToken } from '../data.js'
 import { SALES_MONTH_KEYS } from '../salesData.js'
 import { useLiveSales } from '../useLiveSales.js'
 import { useSyncedState } from '../useSyncedState.js'
@@ -43,9 +43,26 @@ export default function Home({role, myTrainer, onNavigate, onOpenTodayTask, onOp
 
   const [salaryPolicies] = useSyncedState('nowgym-salary-policy', SALARY_POLICY_INIT)
   const [holRecs] = useSyncedState('nowgym-holiday-work', HOL_RECORDS_INIT)
-  const [vacData] = useSyncedState('nowgym-vacations', VAC_DATA)
+  const [vacData, setVacData] = useSyncedState('nowgym-vacations', VAC_DATA)
   const [vacQuota] = useSyncedState('nowgym-vacation-quota', VACATION_QUOTA_INIT)
+  const [vacRequests, setVacRequests] = useSyncedState(VACATION_REQUESTS_STORE_KEY, VACATION_REQUESTS_INIT)
+  const pendingVacRequests = vacRequests.filter(r=>r.status==='pending').sort((a,b)=>a.requestedAt-b.requestedAt)
   const mySalary = calcTrainerSalaryForMonth(myTrainer, curKey, {salaryPolicies, holRecs, monthSales: MONTH_SALES, vacData, vacQuota})
+
+  const notifyVacDecision = (req, approved) => {
+    fetch('/api/notify-vacation-decision', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({trainer:req.trainer, start:req.start, end:req.end, approved})}).catch(()=>{})
+  }
+  const approveVacRequest = (req) => {
+    const keys = datesBetween(req.start, req.end)
+    setVacData(v=>({...v, [req.trainer]: [...new Set([...(v[req.trainer]||[]), ...keys])]}))
+    setVacRequests(list=>list.map(r=>r.id===req.id?{...r,status:'approved',decidedAt:Date.now()}:r))
+    notifyVacDecision(req, true)
+  }
+  const rejectVacRequest = (req) => {
+    if (!window.confirm(`${req.trainer}님의 휴가 신청을 거절할까요?`)) return
+    setVacRequests(list=>list.map(r=>r.id===req.id?{...r,status:'rejected',decidedAt:Date.now()}:r))
+    notifyVacDecision(req, false)
+  }
 
   const [members, setMembers] = useSyncedState('nowgym-pt-members', PT_MEMBERS_INIT)
   const myActiveMembers = members.filter(m => m.trainer===myTrainer && TODAY <= (m.expire ? new Date(m.expire) : addWeeks(m.start, m.product.weeks))).length
@@ -99,8 +116,26 @@ export default function Home({role, myTrainer, onNavigate, onOpenTodayTask, onOp
 
   return (
     <div>
-      <div style={{fontSize:20,fontWeight:600,marginBottom:4}}>안녕하세요{isOwner?'':`, ${myTrainer} 선생님`} 👋</div>
-      <div style={{fontSize:13,color:'var(--text3)',marginBottom:20}}>오늘의 나우짐 현황입니다</div>
+      <div style={{display:'flex',justifyContent:'space-between',alignItems:'flex-start',gap:12,flexWrap:'wrap',marginBottom:20}}>
+        <div>
+          <div style={{fontSize:20,fontWeight:600,marginBottom:4}}>안녕하세요{isOwner?'':`, ${myTrainer} 선생님`} 👋</div>
+          <div style={{fontSize:13,color:'var(--text3)'}}>오늘의 나우짐 현황입니다</div>
+        </div>
+        {isOwner && pendingVacRequests.length>0 && (
+          <div style={{background:'var(--amber-light)',borderRadius:'var(--radius)',padding:'8px 10px',maxWidth:280}}>
+            <div style={{fontSize:11,fontWeight:600,color:'var(--amber)',marginBottom:6}}>🌴 휴가 승인 대기 {pendingVacRequests.length}건</div>
+            <div style={{display:'flex',flexDirection:'column',gap:4}}>
+              {pendingVacRequests.map(r=>(
+                <div key={r.id} style={{display:'flex',alignItems:'center',gap:6}}>
+                  <span style={{fontSize:11,flex:1,minWidth:0,overflow:'hidden',textOverflow:'ellipsis',whiteSpace:'nowrap'}}>{r.trainer} · {formatVacPeriod(r.start,r.end)}</span>
+                  <button style={{padding:'2px 7px',fontSize:10,fontWeight:600,border:'none',borderRadius:6,background:'var(--green)',color:'#fff',cursor:'pointer',flexShrink:0}} onClick={()=>approveVacRequest(r)}>승인</button>
+                  <button style={{padding:'2px 7px',fontSize:10,fontWeight:600,border:'none',borderRadius:6,background:'var(--red)',color:'#fff',cursor:'pointer',flexShrink:0}} onClick={()=>rejectVacRequest(r)}>거절</button>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+      </div>
       {isOwner ? (
         <div className="metric-grid" style={{gridTemplateColumns:'repeat(4,minmax(0,1fr))'}}>
           <div className="metric"><div className="metric-label">{ML[curMonth-1]} 총 매출</div><div className="metric-val g">{fmtM(d.total)}</div><div className="metric-sub">{prev?(diff>=0?'▲':'▼')+' 전월 '+Math.abs(diff)+'%':'—'}</div></div>
