@@ -294,7 +294,7 @@ export default function PTDiary({role, myTrainer, diaryJump, onDiaryJumpHandled}
     }
     const linkUrl=member?.token?`${window.location.origin}${window.location.pathname}?member=${member.token}`:''
     const diaryLink=linkUrl?`\n\n📖 이전 운동 기록들 보러가기 (운동 방법도 볼 수 있어요)\n${linkUrl}`:''
-    const msg=`[🏋️ ${l.memberName} 회원님 PT일지]\n\n📅 ${fmtDate(l.date)} · ${l.cnt}번째 수업\n💪 부위: ${l.parts.join(', ')||'—'} · 운동 강도: ${l.int}\n\n🏋️ 오늘 운동\n${exLines}\n\n📝 메모\n${l.memo||'없음'}${diaryLink}\n\n나우짐 📞 053-965-0513`
+    const msg=`[🏋️ ${l.memberName} 회원님 PT일지]\n\n📅 ${fmtDate(l.date)} · ${l.cnt}번째 수업\n💪 부위: ${l.parts.join(', ')||'—'} · 컨디션: ${l.int}\n\n🏋️ 오늘 운동\n${exLines}\n\n📝 메모\n${l.memo||'없음'}${diaryLink}\n\n나우짐 📞 053-965-0513`
     const shortText=l.ptSession
       ? `[나우짐 PT 안내] ${l.memberName}님, 진행중이신 PT ${l.ptSession.total}회 중 ${l.ptSession.n}회차 수업 기록이 도착하였습니다 🏋️`
       : `[나우짐 PT 안내] ${l.memberName}님, ${fmtDateShort(l.date)} 운동일지가 도착하였습니다 🏋️`
@@ -487,9 +487,9 @@ export default function PTDiary({role, myTrainer, diaryJump, onDiaryJumpHandled}
               <div style={{fontSize:15,fontWeight:500,marginBottom:2}}>{selMemberName}{selMember&&selMember.goal&&<span style={{fontSize:11,fontWeight:400,color:'var(--green-dark)',background:'var(--green-light)',borderRadius:8,padding:'1px 7px',marginLeft:6}}>{selMember.goal}</span>}님 운동 루틴 {selLog?'수정':'등록'}</div>
               {selDateKey&&(()=>{const [py,pm,pd]=selDateKey.split('-').map(Number);return <div style={{fontSize:13,color:'var(--text3)',marginBottom:10}}>{py}년 {pm}월 {pd}일 ({WD[new Date(py,pm-1,pd).getDay()]})</div>})()}
               <div>
-                <label style={{fontSize:12,color:'var(--text3)',display:'block',marginBottom:6}}>운동 강도</label>
+                <label style={{fontSize:12,color:'var(--text3)',display:'block',marginBottom:6}}>컨디션</label>
                 <div style={{display:'flex',gap:6}}>
-                  {['😊 쉬움','💪 보통','🔥 힘듦','💀 최고'].map(v=><button key={v} style={{flex:1,minWidth:0,padding:'6px 2px',border:'0.5px solid '+(wInt===v?'var(--green)':'var(--border)'),borderRadius:'var(--radius)',background:wInt===v?'var(--green-light)':'transparent',fontSize:11,cursor:'pointer',color:wInt===v?'var(--green-dark)':'var(--text2)',fontWeight:wInt===v?500:400}} onClick={()=>setWInt(v)}>{v}</button>)}
+                  {['😄 최상','🙂 좋음','😐 보통','😣 안좋음'].map(v=><button key={v} style={{flex:1,minWidth:0,padding:'6px 2px',border:'0.5px solid '+(wInt===v?'var(--green)':'var(--border)'),borderRadius:'var(--radius)',background:wInt===v?'var(--green-light)':'transparent',fontSize:11,cursor:'pointer',color:wInt===v?'var(--green-dark)':'var(--text2)',fontWeight:wInt===v?500:400}} onClick={()=>setWInt(v)}>{v}</button>)}
                 </div>
               </div>
             </div>

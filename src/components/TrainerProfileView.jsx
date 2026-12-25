@@ -49,9 +49,10 @@ export default function TrainerProfileView({ name }) {
           </div>
         )}
         <div style={{display:'flex',flexDirection:'column',gap:8}}>
-          {p.phone && <a href={`tel:${p.phone}`} className="btn btn-g" style={{padding:13,fontSize:14,fontWeight:700,borderRadius:'var(--radius)',textAlign:'center',textDecoration:'none'}}>📞 상담 문의하기</a>}
-          {p.blogUrl && <a href={p.blogUrl} target="_blank" rel="noreferrer" className="btn btn-outline" style={{padding:13,fontSize:14,fontWeight:700,borderRadius:'var(--radius)',textAlign:'center',textDecoration:'none'}}>📝 블로그 보기</a>}
-          {p.instaUrl && <a href={p.instaUrl} target="_blank" rel="noreferrer" className="btn btn-outline" style={{padding:13,fontSize:14,fontWeight:700,borderRadius:'var(--radius)',textAlign:'center',textDecoration:'none'}}>📷 인스타그램 보기</a>}
+          {p.phone && <a href={`tel:${p.phone}`} className="btn btn-g" style={{padding:13,fontSize:14,fontWeight:700,borderRadius:'var(--radius)',textAlign:'center',textDecoration:'none'}}>📞 전화로 문의하기</a>}
+          {p.phone && <a href={`sms:${p.phone}`} className="btn btn-outline" style={{padding:13,fontSize:14,fontWeight:700,borderRadius:'var(--radius)',textAlign:'center',textDecoration:'none'}}>💬 문자로 문의하기</a>}
+          {p.blogUrl && <a href={p.blogUrl} target="_blank" rel="noreferrer" className="btn btn-outline" style={{padding:13,fontSize:14,fontWeight:700,borderRadius:'var(--radius)',textAlign:'center',textDecoration:'none'}}>📝 '{name}' 블로그 보기</a>}
+          {p.instaUrl && <a href={p.instaUrl} target="_blank" rel="noreferrer" className="btn btn-outline" style={{padding:13,fontSize:14,fontWeight:700,borderRadius:'var(--radius)',textAlign:'center',textDecoration:'none'}}>📷 '{name}' 인스타그램 보기</a>}
         </div>
       </div>
     </div>
