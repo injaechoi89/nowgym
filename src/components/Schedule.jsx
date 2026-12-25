@@ -46,7 +46,7 @@ export default function Schedule({role, myTrainer}) {
     return keys
   }
 
-  const openNewRequest = () => setReqForm({start: toDateInput(TODAY), end: toDateInput(TODAY), reason:''})
+  const openNewRequest = () => setReqForm({start: toDateInput(TODAY), end: toDateInput(TODAY)})
   const submitRequest = () => {
     if (!reqForm.start || !reqForm.end) { alert('날짜를 선택해주세요'); return }
     const keys = datesBetween(reqForm.start, reqForm.end)
@@ -55,19 +55,24 @@ export default function Schedule({role, myTrainer}) {
     const pendingKeys = new Set(myPendingRequests.flatMap(r=>datesBetween(r.start,r.end)))
     if (keys.some(k=>approvedKeys.has(k)||pendingKeys.has(k))) { alert('이미 신청했거나 승인된 날짜가 포함돼 있어요.'); return }
     if (keys.length > remain - pendingKeys.size) { alert(`신청하려는 ${keys.length}일이 남은 연차(${remain-pendingKeys.size}일)보다 많아요.`); return }
-    const req = {id:'vr'+Date.now(), trainer:effectiveTrainer, start:reqForm.start, end:reqForm.end, reason:reqForm.reason.trim(), status:'pending', requestedAt:Date.now()}
+    const req = {id:'vr'+Date.now(), trainer:effectiveTrainer, start:reqForm.start, end:reqForm.end, status:'pending', requestedAt:Date.now()}
     setVacRequests(list=>[...list, req])
     setReqForm(null)
     fetch('/api/notify-vacation-request', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({trainer:effectiveTrainer, start:reqForm.start, end:reqForm.end, days:keys.length})}).catch(()=>{})
+  }
+  const notifyDecision = (req, approved) => {
+    fetch('/api/notify-vacation-decision', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({trainer:req.trainer, start:req.start, end:req.end, approved})}).catch(()=>{})
   }
   const approveRequest = (req) => {
     const keys = datesBetween(req.start, req.end)
     setVacData(v=>({...v, [req.trainer]: [...new Set([...(v[req.trainer]||[]), ...keys])]}))
     setVacRequests(list=>list.map(r=>r.id===req.id?{...r,status:'approved',decidedAt:Date.now()}:r))
+    notifyDecision(req, true)
   }
   const rejectRequest = (req) => {
     if (!window.confirm(`${req.trainer}님의 휴가 신청을 거절할까요?`)) return
     setVacRequests(list=>list.map(r=>r.id===req.id?{...r,status:'rejected',decidedAt:Date.now()}:r))
+    notifyDecision(req, false)
   }
 
   const monthRecs = holRecs.filter(r=>{const p=r.date.split('-');return +p[0]===year&&+p[1]===month+1})
@@ -91,7 +96,6 @@ export default function Schedule({role, myTrainer}) {
                 <div key={r.id} style={{display:'flex',alignItems:'center',gap:10,padding:'8px 0',borderBottom:'0.5px solid var(--border)'}}>
                   <div style={{flex:1,minWidth:0}}>
                     <div style={{fontSize:13,fontWeight:500}}>{r.trainer} <span style={{fontWeight:400,color:'var(--text3)'}}>· {r.start===r.end?r.start:`${r.start} ~ ${r.end}`} ({days}일)</span></div>
-                    {r.reason && <div style={{fontSize:12,color:'var(--text2)',marginTop:2}}>📝 {r.reason}</div>}
                   </div>
                   <button className="btn btn-g" style={{padding:'6px 12px',fontSize:12,flexShrink:0}} onClick={()=>approveRequest(r)}>승인</button>
                   <button className="btn btn-danger" style={{padding:'6px 12px',fontSize:12,flexShrink:0}} onClick={()=>rejectRequest(r)}>거절</button>
@@ -200,7 +204,6 @@ export default function Schedule({role, myTrainer}) {
             {vacRequests.filter(r=>r.trainer===effectiveTrainer).slice().sort((a,b)=>b.requestedAt-a.requestedAt).map(r=>(
               <div key={r.id} style={{display:'flex',alignItems:'center',gap:8,padding:'7px 0',borderBottom:'0.5px solid var(--border)',fontSize:13}}>
                 <span style={{flex:1,fontWeight:500}}>{r.start===r.end?r.start:`${r.start} ~ ${r.end}`} <span style={{fontWeight:400,color:'var(--text3)'}}>({datesBetween(r.start,r.end).length}일)</span></span>
-                {r.reason && <span style={{fontSize:12,color:'var(--text3)'}}>📝 {r.reason}</span>}
                 <span className={`badge ${r.status==='approved'?'badge-g':r.status==='rejected'?'badge-r':'badge-o'}`}>{r.status==='approved'?'승인됨':r.status==='rejected'?'거절됨':'대기중'}</span>
               </div>
             ))}
@@ -271,13 +274,9 @@ export default function Schedule({role, myTrainer}) {
               <label style={{fontSize:12,color:'var(--text3)',display:'block',marginBottom:4}}>시작일</label>
               <input type="date" value={reqForm.start} onChange={e=>setReqForm(f=>({...f,start:e.target.value}))} style={{width:'100%'}}/>
             </div>
-            <div style={{marginBottom:10}}>
+            <div style={{marginBottom:14}}>
               <label style={{fontSize:12,color:'var(--text3)',display:'block',marginBottom:4}}>종료일</label>
               <input type="date" value={reqForm.end} onChange={e=>setReqForm(f=>({...f,end:e.target.value}))} style={{width:'100%'}}/>
-            </div>
-            <div style={{marginBottom:14}}>
-              <label style={{fontSize:12,color:'var(--text3)',display:'block',marginBottom:4}}>사유 (선택)</label>
-              <input type="text" value={reqForm.reason} onChange={e=>setReqForm(f=>({...f,reason:e.target.value}))} placeholder="예: 가족 여행" style={{width:'100%'}}/>
             </div>
             <div className="modal-btns">
               <button className="btn btn-outline" onClick={()=>setReqForm(null)}>취소</button>
