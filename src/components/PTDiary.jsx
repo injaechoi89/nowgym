@@ -244,14 +244,18 @@ export default function PTDiary({role, myTrainer, diaryJump, onDiaryJumpHandled}
     // 이 ptSession 값은 회원이 보는 "PT 진행 현황" 요약에만 쓰입니다.)
     const ptSession = wPtOn ? {n:wPtN, total:ptTotalForMember, contractId:currentContract?.id ?? null} : null
     const nl = {id, memberName:selMemberName, date:ld, int:wInt, parts:[...wParts], exs:wExs.map(e=>({name:e.name,memo:e.memo||'',sets:e.sets.map(s=>({...s}))})), memo:wMemo, media:[...wMedia], ptSession}
+    let savedLog = nl
     setLogs(l=>{
       const rest=(l[effectiveTrainer]||[]).filter(x=>x.id!==id)
       const merged=[...rest,nl]
       const forMember=merged.filter(x=>x.memberName===selMemberName).sort((a,b)=>new Date(a.date)-new Date(b.date))
       const cntMap={}; forMember.forEach((x,i)=>{cntMap[x.id]=i+1})
-      return {...l,[effectiveTrainer]:merged.map(x=>x.memberName===selMemberName?{...x,cnt:cntMap[x.id]}:x)}
+      const next=merged.map(x=>x.memberName===selMemberName?{...x,cnt:cntMap[x.id]}:x)
+      savedLog = next.find(x=>x.id===id)
+      return {...l,[effectiveTrainer]:next}
     })
-    setView('calendar')
+    setSelLog(savedLog)
+    setView('detail')
   }
   const deleteLog = (log) => {
     if (!window.confirm('이 운동 루틴을 삭제할까요?')) return
