@@ -20,7 +20,7 @@ export default async function handler(req, res) {
 
 ${qa}
 
-이 답변을 바탕으로, 담당 트레이너가 첫 상담을 어떻게 이어가면 좋을지 3~5문장 정도의 자연스러운 한국어 문단으로 조언해주세요. 답변을 단순 나열하지 말고 맥락을 엮어서, 라포 형성 방식·주의할 점·추천 접근법 같은 실제 상담 전략을 제안해주세요. 과장하지 말고 실용적으로 적어주세요.`
+이 답변을 바탕으로, 담당 트레이너가 첫 상담을 어떻게 이어가면 좋을지 3~5문장 정도의 자연스러운 한국어 문단으로 조언해주세요. 답변을 단순 나열하지 말고 맥락을 엮어서, 라포 형성 방식·주의할 점·추천 접근법 같은 실제 상담 전략을 제안해주세요. 과장하지 말고 실용적으로 적어주세요. 반드시 완결된 문장으로 끝내고, 전체 분량은 공백 포함 400자를 넘기지 마세요.`
 
     const r = await fetch('https://api.anthropic.com/v1/messages', {
       method: 'POST',
@@ -31,7 +31,7 @@ ${qa}
       },
       body: JSON.stringify({
         model: 'claude-haiku-5-5',
-        max_tokens: 400,
+        max_tokens: 700,
         messages: [{ role: 'user', content: prompt }],
       }),
     })
