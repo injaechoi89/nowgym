@@ -9,6 +9,14 @@ const emptyForm = () => ({id:null, name:'', phone:'', trainer:TRAINERS[0].name, 
 // 발송대행사 연동(서버의 /api/send-consult-alimtalk)이 설정돼야 실제로 동작합니다.
 const adTemplate = name => `(광고) [나우짐] ${name}님, 상담 때 좋은 시간이었어요! 운동 시작하고 싶으실 때 언제든 편하게 연락주세요 :) 문의 053-965-0513\n무료수신거부 053-965-0513`
 
+// 상담 설문 문항은 설정에서 자유롭게 바꿀 수 있어서 고정된 id로 찾을 수 없다보니,
+// "어떻게 알게 되셨나요" 류의 질문 라벨을 느슨하게 매칭해 유입 경로를 추정합니다.
+const SOURCE_HINTS = ['어떻게 알게', '유입', '경로']
+const sourceOf = (b) => {
+  const hit = (b.answers||[]).find(a => SOURCE_HINTS.some(h => a.label.includes(h)))
+  return hit && hit.value.trim() ? hit.value.trim() : null
+}
+
 export default function ConsultBookings({ onRegisterFromConsult }) {
   const [bookings, setBookings] = useSyncedState(CONSULT_STORE_KEY, CONSULT_INIT)
   const [form, setForm] = useState(null)
@@ -20,6 +28,18 @@ export default function ConsultBookings({ onRegisterFromConsult }) {
   const filtered = tab==='hold' ? bookings.filter(b=>b.outcome==='hold') : bookings
   const sorted = filtered.slice().sort((a,b) => (a.desiredAt||'').localeCompare(b.desiredAt||''))
   const holdCount = bookings.filter(b=>b.outcome==='hold').length
+
+  const sourceStats = (() => {
+    const map = {}
+    bookings.forEach(b => {
+      const src = sourceOf(b) || '미확인'
+      if (!map[src]) map[src] = {total:0, converted:0}
+      map[src].total++
+      if (b.outcome==='converted') map[src].converted++
+    })
+    return Object.entries(map).sort((a,b)=>b[1].total-a[1].total)
+  })()
+  const hasSourceData = bookings.some(b=>sourceOf(b))
 
   const setOutcome = (b, outcome) => {
     setBookings(list => list.map(x => x.id===b.id ? {...x, outcome} : x))
@@ -87,6 +107,20 @@ export default function ConsultBookings({ onRegisterFromConsult }) {
 
   return (
     <div>
+      {hasSourceData && (
+        <div className="card" style={{marginBottom:14}}>
+          <div className="card-title">📊 유입 경로별 전환율</div>
+          <div style={{display:'flex',flexDirection:'column',gap:6}}>
+            {sourceStats.map(([src,st]) => (
+              <div key={src} style={{display:'flex',alignItems:'center',gap:8,fontSize:12}}>
+                <span style={{flex:1,minWidth:0,color:'var(--text2)'}}>{src}</span>
+                <span style={{color:'var(--text3)'}}>{st.total}건</span>
+                <span style={{fontWeight:600,color:st.converted>0?'var(--green-dark)':'var(--text3)'}}>등록 {st.converted}건 ({st.total?Math.round(st.converted/st.total*100):0}%)</span>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
       <div style={{display:'flex',justifyContent:'space-between',alignItems:'center',marginBottom:14,gap:10,flexWrap:'wrap'}}>
         <div style={{display:'flex',gap:6}}>
           <button className={`btn ${tab==='all'?'btn-g':'btn-outline'}`} style={{padding:'6px 12px',fontSize:12}} onClick={()=>setTab('all')}>전체</button>

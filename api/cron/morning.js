@@ -1,8 +1,19 @@
-import { readStore } from '../_lib/store.js'
+import { readStore, writeStore } from '../_lib/store.js'
 import { sendPush, checkCronAuth } from '../_lib/notify.js'
 import { TRAINER_NAMES, kstDateKey, kstDate } from '../_lib/kst.js'
+import pkg from 'solapi'
+const { SolapiMessageService } = pkg
 
-// 매일 아침(KST): (1) 오늘 내 PT 예약 알림, (2) 3일 후 휴일근무 등록 알림, (3) 매월 1일 급여 확인 알림
+// 날짜를 한국 시간 기준 'YYYY-M-D' 키로 바꿉니다 (kstDateKey와 동일한 방식, 임의 날짜용).
+function dateKeyOf(d) {
+  const shifted = new Date(d.getTime() + 9 * 3600 * 1000)
+  return `${shifted.getUTCFullYear()}-${shifted.getUTCMonth() + 1}-${shifted.getUTCDate()}`
+}
+
+// 매일 아침(KST): (1) 오늘 내 PT 예약 알림, (2) 3일 후 휴일근무 등록 알림, (3) 매월 1일 급여 확인 알림,
+// (4) PT 만료 3일 전 회원 알림톡, (5) PT 만료일 당일 리뷰 요청 알림톡
+// (4), (5)는 솔라피에서 "PT 잔여 기간 안내" / "PT 리뷰 요청" 알림톡 템플릿이 승인되고
+// SOLAPI_TEMPLATE_ID_EXPIRY / SOLAPI_TEMPLATE_ID_REVIEW 환경변수가 등록돼야 실제로 발송됩니다.
 export default async function handler(req, res) {
   if (!checkCronAuth(req)) return res.status(401).json({ error: 'unauthorized' })
   try {
@@ -43,7 +54,52 @@ export default async function handler(req, res) {
       }
     }
 
-    res.status(200).json({ ok: true, ptSent, holSent, salarySent })
+    let expirySent = 0
+    let reviewSent = 0
+    const apiKey = process.env.SOLAPI_API_KEY
+    const apiSecret = process.env.SOLAPI_API_SECRET
+    const pfId = process.env.SOLAPI_PFID
+    const expiryTemplateId = process.env.SOLAPI_TEMPLATE_ID_EXPIRY
+    const reviewTemplateId = process.env.SOLAPI_TEMPLATE_ID_REVIEW
+    if (apiKey && apiSecret && pfId && (expiryTemplateId || reviewTemplateId)) {
+      const messageService = new SolapiMessageService(apiKey, apiSecret)
+      const members = await readStore('nowgym-pt-members', [])
+      let membersChanged = false
+      for (const m of members) {
+        if (!m.expire || !m.phone) continue
+        const expireKeyStr = dateKeyOf(new Date(m.expire))
+        const latestContract = m.contracts && m.contracts.length ? m.contracts[m.contracts.length - 1] : null
+        const contractId = latestContract ? latestContract.id : null
+
+        if (expiryTemplateId && expireKeyStr === in3Key && m.expiryNotifiedFor !== contractId) {
+          const contractUrl = m.token ? `https://nowgym.vercel.app/?member=${m.token}&page=contract${contractId ? `&cid=${contractId}` : ''}` : ''
+          await messageService.send({
+            to: m.phone.replace(/\D/g, ''),
+            kakaoOptions: { pfId, templateId: expiryTemplateId, variables: {
+              '#{회원명}': m.name, '#{잔여내용}': '3일', '#{트레이너명}': m.trainer || '', '#{상세보기}': contractUrl,
+            }},
+          }).catch(() => {})
+          m.expiryNotifiedFor = contractId
+          membersChanged = true
+          expirySent++
+        }
+
+        if (reviewTemplateId && expireKeyStr === todayKey && m.reviewRequestedFor !== contractId) {
+          await messageService.send({
+            to: m.phone.replace(/\D/g, ''),
+            kakaoOptions: { pfId, templateId: reviewTemplateId, variables: {
+              '#{회원명}': m.name, '#{트레이너명}': m.trainer || '',
+            }},
+          }).catch(() => {})
+          m.reviewRequestedFor = contractId
+          membersChanged = true
+          reviewSent++
+        }
+      }
+      if (membersChanged) await writeStore('nowgym-pt-members', members)
+    }
+
+    res.status(200).json({ ok: true, ptSent, holSent, salarySent, expirySent, reviewSent })
   } catch (e) {
     res.status(500).json({ error: e.message })
   }

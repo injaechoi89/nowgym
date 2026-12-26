@@ -9,7 +9,7 @@ import SupplyPhoto from './SupplyPhoto.jsx'
 const emptyForm = () => ({id:null, name:'', category:SUPPLY_CATEGORIES[0], location:'', imageUrl:''})
 
 // 센터 비품(탈의실 비품·소모품·청소용품·기타)이 어디 있는지 트레이너들이 찾아볼 수 있는 화면입니다.
-export default function Supplies() {
+export default function Supplies({ myTrainer }) {
   const [supplies, setSupplies] = useSyncedState(SUPPLIES_STORE_KEY, SUPPLIES_INIT)
   const [form, setForm] = useState(null)
   const [uploading, setUploading] = useState(false)
@@ -52,6 +52,17 @@ export default function Supplies() {
     setSupplies(list => list.filter(x => x.id !== id))
     setSyncedValue(supplyPhotoKey(id), '', '')
   }
+  const toggleOrder = (s) => {
+    const needsOrder = !s.needsOrder
+    setSupplies(list => list.map(x => x.id===s.id ? {...x, needsOrder} : x))
+    if (needsOrder) {
+      fetch('/api/notify-supply-order', {
+        method: 'POST',
+        headers: {'Content-Type':'application/json'},
+        body: JSON.stringify({name:s.name, trainer:myTrainer, location:s.location}),
+      }).catch(()=>{})
+    }
+  }
 
   return (
     <div>
@@ -79,9 +90,13 @@ export default function Supplies() {
               <div key={s.id} className="rrow" style={{gap:10,alignItems:'center',padding:'10px 0'}}>
                 {s.hasPhoto && <SupplyPhoto supplyId={s.id} style={{width:40,height:40,borderRadius:8,objectFit:'cover',flexShrink:0,cursor:'pointer'}} onClick={setPreview}/>}
                 <div style={{flex:1,minWidth:0}}>
-                  <div style={{fontSize:13,fontWeight:500}}>{s.name}</div>
+                  <div style={{fontSize:13,fontWeight:500,display:'flex',alignItems:'center',gap:6,flexWrap:'wrap'}}>
+                    {s.name}
+                    {s.needsOrder && <span className="badge badge-o">📦 주문 필요</span>}
+                  </div>
                   <div style={{fontSize:12,color:'var(--text3)',marginTop:2}}>{s.location || '위치 정보 없음'}</div>
                 </div>
+                <button className={`btn ${s.needsOrder?'btn-g':'btn-outline'}`} style={{padding:'5px 10px',fontSize:12,flexShrink:0}} onClick={()=>toggleOrder(s)}>{s.needsOrder?'주문 완료':'📦 주문 필요'}</button>
                 <button className="btn btn-outline" style={{padding:'5px 10px',fontSize:12,flexShrink:0}} onClick={()=>openEdit(s)}>수정</button>
                 <button className="btn btn-danger" style={{padding:'5px 10px',fontSize:12,flexShrink:0}} onClick={()=>remove(s.id)}>삭제</button>
               </div>
