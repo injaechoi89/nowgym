@@ -319,12 +319,12 @@ export default function Settings({ role, myTrainer }) {
       )}
       {tab==='exercises' && (
       <Collapsible title="운동 종목 관리" defaultOpen>
-        <div style={{display:'flex',justifyContent:'flex-end',marginBottom:10}}>
+        <div style={{display:'flex',justifyContent:'space-between',alignItems:'center',gap:10,marginBottom:14}}>
+          <p style={{fontSize:13,color:'var(--text3)',margin:0}}>
+            PT 운동일지에서 선택할 수 있는 운동 종목입니다. 운동명·설명·사진·영상 링크를 등록/수정할 수 있어요.
+          </p>
           <button className="btn btn-g" style={{padding:'6px 14px',fontSize:12,flexShrink:0}} onClick={openNewEx}>+ 종목 추가</button>
         </div>
-        <p style={{fontSize:13,color:'var(--text3)',margin:'6px 0 14px'}}>
-          PT 운동일지에서 선택할 수 있는 운동 종목입니다. 운동명·설명·사진·영상 링크를 등록/수정할 수 있어요.
-        </p>
         <input
           type="text"
           value={exSearch}
