@@ -7,6 +7,11 @@
 import pkg from 'solapi'
 const { SolapiMessageService } = pkg
 
+// 카카오 알림톡 버튼의 "이동할 주소"는 콘솔에서 반드시 https://로 시작하는 고정 문자열 뒤에
+// 변수를 붙이는 방식(예: https://#{링크})으로 등록하므로, 변수 값 자체에는 스킴을 빼고 넣어야
+// https://https://... 처럼 중복되지 않습니다.
+const stripScheme = (url) => (url || '').replace(/^https?:\/\//, '')
+
 export default async function handler(req, res) {
   if (req.method !== 'POST') return res.status(405).json({ error: 'method not allowed' })
   try {
@@ -34,7 +39,7 @@ export default async function handler(req, res) {
           '#{고객명}': name,
           '#{상담일시}': desiredAtLabel,
           '#{트레이너명}': trainer || '',
-          '#{설문지링크}': surveyUrl || '',
+          '#{설문지링크}': stripScheme(surveyUrl),
         },
       },
     })

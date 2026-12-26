@@ -10,6 +10,10 @@ function dateKeyOf(d) {
   return `${shifted.getUTCFullYear()}-${shifted.getUTCMonth() + 1}-${shifted.getUTCDate()}`
 }
 
+// 카카오 알림톡 버튼의 "이동할 주소"는 콘솔에서 https://#{변수} 형태로 등록하므로,
+// 변수 값에는 스킴을 빼고 넣어야 https://https://... 로 중복되지 않습니다.
+const stripScheme = (url) => (url || '').replace(/^https?:\/\//, '')
+
 // 매일 아침(KST): (1) 오늘 내 PT 예약 알림, (2) 3일 후 휴일근무 등록 알림, (3) 매월 1일 급여 확인 알림,
 // (4) PT 만료 14일 전 잔여 횟수 소진 안내 알림톡, (5) PT 만료 1일 전 리뷰 요청 알림톡
 // (4), (5)는 솔라피에서 "PT 잔여 기간 안내" / "PT 리뷰 요청" 알림톡 템플릿이 승인되고
@@ -78,7 +82,7 @@ export default async function handler(req, res) {
           await messageService.send({
             to: m.phone.replace(/\D/g, ''),
             kakaoOptions: { pfId, templateId: expiryTemplateId, variables: {
-              '#{회원명}': m.name, '#{잔여내용}': '14일', '#{트레이너명}': m.trainer || '', '#{상세보기}': contractUrl,
+              '#{회원명}': m.name, '#{잔여내용}': '14일', '#{트레이너명}': m.trainer || '', '#{상세보기}': stripScheme(contractUrl),
             }},
           }).catch(() => {})
           m.expiryNotifiedFor = contractId
@@ -91,7 +95,7 @@ export default async function handler(req, res) {
           await messageService.send({
             to: m.phone.replace(/\D/g, ''),
             kakaoOptions: { pfId, templateId: reviewTemplateId, variables: {
-              '#{회원명}': m.name, '#{트레이너명}': m.trainer || '', '#{상세보기}': reviewUrl,
+              '#{회원명}': m.name, '#{트레이너명}': m.trainer || '', '#{상세보기}': stripScheme(reviewUrl),
             }},
           }).catch(() => {})
           m.reviewRequestedFor = contractId
