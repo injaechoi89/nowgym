@@ -109,22 +109,22 @@ export default function ConsultBookings({ onRegisterFromConsult }) {
               <div style={{fontSize:12,color:'var(--text3)',marginTop:4}}>{b.phone} · {b.trainer} 트레이너</div>
               {b.desiredAt && <div style={{fontSize:12,color:'var(--text3)',marginTop:2}}>희망 상담: {b.desiredAt.replace('T',' ')}</div>}
               {b.memo && <div style={{fontSize:12,color:'var(--text2)',marginTop:4}}>📝 {b.memo}</div>}
-              {b.answers && b.answers.length>0 && (
-                <div style={{marginTop:8,marginLeft:-20,marginRight:-20,padding:'8px 20px',background:'var(--surface1)'}}>
-                  {b.answers.map((a,i)=>(
-                    <div key={i} style={{fontSize:12,padding:'8px 0',borderBottom:i<b.answers.length-1?'1px solid var(--border)':'none'}}>
-                      <div style={{color:'var(--text3)',marginBottom:3}}>{a.label}</div>
-                      <div style={{color:'var(--text)',fontWeight:600}}>{a.value}</div>
-                    </div>
-                  ))}
-                </div>
-              )}
             </div>
             <div style={{display:'flex',gap:6,flexShrink:0}}>
               <button className="btn btn-outline" style={{padding:'5px 10px',fontSize:12}} onClick={()=>openEdit(b)}>수정</button>
               <button className="btn btn-danger" style={{padding:'5px 10px',fontSize:12}} onClick={()=>remove(b.id)}>삭제</button>
             </div>
           </div>
+          {b.answers && b.answers.length>0 && (
+            <div style={{marginTop:8,marginLeft:-20,marginRight:-20,padding:'8px 20px',background:'var(--surface1)'}}>
+              {b.answers.map((a,i)=>(
+                <div key={i} style={{fontSize:12,padding:'8px 0',borderBottom:i<b.answers.length-1?'1px solid var(--border)':'none'}}>
+                  <div style={{color:'var(--text3)',marginBottom:3}}>{a.label}</div>
+                  <div style={{color:'var(--text)',fontWeight:600}}>{a.value}</div>
+                </div>
+              ))}
+            </div>
+          )}
           <button className="btn btn-kk" style={{width:'100%',marginTop:10,padding:9,fontSize:13}} disabled={sendingId===b.id} onClick={()=>sendAlimtalk(b)}>
             {sendingId===b.id ? '발송 중…' : '💬 카카오 알림 발송 (설문지+상담안내)'}
           </button>
