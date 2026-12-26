@@ -48,6 +48,7 @@ export default function Settings({ role, myTrainer }) {
   const [exercises, setExercises] = useSyncedState('nowgym-exercises', EXERCISES_INIT)
   const [exForm, setExForm] = useState(null)
   const [exView, setExView] = useState(null)
+  const [exPreview, setExPreview] = useState(null)
   const [exUploading, setExUploading] = useState(false)
   const [products, setProducts] = useSyncedState('nowgym-pt-products', PRODUCTS_INIT)
   const [prodForm, setProdForm] = useState(null)
@@ -339,9 +340,9 @@ export default function Settings({ role, myTrainer }) {
           <div key={cat} style={{border:'0.5px solid var(--border)',borderRadius:'var(--radius)',marginBottom:10,overflow:'hidden'}}>
             <div style={{fontSize:12,fontWeight:600,color:'var(--green-dark)',background:'var(--green-light)',padding:'6px 12px'}}>{cat} <span style={{fontWeight:400,color:'var(--text3)'}}>· {exs.length}개</span></div>
             <div style={{padding:'0 12px'}}>
-              {exs.map(ex => (
+              {exs.slice().sort((a,b)=>a.name.localeCompare(b.name,'ko')).map(ex => (
                 <div key={ex.id} className="rrow" style={{gap:8}}>
-                  {ex.hasPhoto && <ExercisePhoto exerciseId={ex.id} style={{width:28,height:28,borderRadius:6,objectFit:'cover'}}/>}
+                  {ex.hasPhoto && <ExercisePhoto exerciseId={ex.id} style={{width:28,height:28,borderRadius:6,objectFit:'cover',cursor:'pointer'}} onClick={setExPreview}/>}
                   <span style={{flex:1,fontSize:13}}>{ex.name}</span>
                   {ex.createdBy && <span style={{fontSize:11,color:'var(--text3)'}}>{ex.createdBy==='원장님'?'원장님':`${ex.createdBy} 선생님`} 등록</span>}
                   {canEditEx(ex) ? (
@@ -407,6 +408,11 @@ export default function Settings({ role, myTrainer }) {
               {exView.videoUrl && <a href={exView.videoUrl} target="_blank" rel="noreferrer" className="btn btn-outline" style={{width:'100%',display:'block',textAlign:'center',marginBottom:10,textDecoration:'none',boxSizing:'border-box'}}>▶ 운동 영상 보기</a>}
               <button className="btn btn-g" style={{width:'100%'}} onClick={()=>setExView(null)}>닫기</button>
             </div>
+          </div>
+        )}
+        {exPreview && (
+          <div className="modal-backdrop" onClick={()=>setExPreview(null)}>
+            <img src={exPreview} alt="운동 사진 미리보기" style={{maxWidth:'90vw',maxHeight:'90vh',borderRadius:8}}/>
           </div>
         )}
       </Collapsible>
