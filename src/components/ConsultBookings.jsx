@@ -98,7 +98,7 @@ export default function ConsultBookings({ onRegisterFromConsult }) {
       {sorted.map(b => (
         <div key={b.id} className="card" style={{marginBottom:10}}>
           <div style={{display:'flex',alignItems:'flex-start',justifyContent:'space-between',gap:10}}>
-            <div>
+            <div style={{flex:1,minWidth:0}}>
               <div style={{fontSize:14,fontWeight:500,display:'flex',alignItems:'center',gap:6,flexWrap:'wrap'}}>
                 {b.name}
                 <span className={`badge ${b.status==='sent'?'badge-g':'badge-o'}`}>{b.status==='sent'?'발송완료':'발송대기'}</span>
@@ -110,7 +110,7 @@ export default function ConsultBookings({ onRegisterFromConsult }) {
               {b.desiredAt && <div style={{fontSize:12,color:'var(--text3)',marginTop:2}}>희망 상담: {b.desiredAt.replace('T',' ')}</div>}
               {b.memo && <div style={{fontSize:12,color:'var(--text2)',marginTop:4}}>📝 {b.memo}</div>}
               {b.answers && b.answers.length>0 && (
-                <div style={{marginTop:8,padding:'8px 10px',background:'var(--surface1)',borderRadius:'var(--radius)'}}>
+                <div style={{marginTop:8,marginLeft:-20,marginRight:-20,padding:'8px 20px',background:'var(--surface1)'}}>
                   {b.answers.map((a,i)=>(
                     <div key={i} style={{fontSize:12,padding:'8px 0',borderBottom:i<b.answers.length-1?'1px solid var(--border)':'none'}}>
                       <div style={{color:'var(--text3)',marginBottom:3}}>{a.label}</div>
