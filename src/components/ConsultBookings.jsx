@@ -25,6 +25,12 @@ export default function ConsultBookings({ onRegisterFromConsult }) {
   const [adModal, setAdModal] = useState(null)
   const [sendingAd, setSendingAd] = useState(false)
   const [guideLoadingId, setGuideLoadingId] = useState(null)
+  const [expanded, setExpanded] = useState(() => new Set())
+  const toggleExpand = (id) => setExpanded(s => {
+    const next = new Set(s)
+    next.has(id) ? next.delete(id) : next.add(id)
+    return next
+  })
 
   const filtered = tab==='hold' ? bookings.filter(b=>b.outcome==='hold') : bookings
   const sorted = filtered.slice().sort((a,b) => (a.desiredAt||'').localeCompare(b.desiredAt||''))
@@ -151,8 +157,9 @@ export default function ConsultBookings({ onRegisterFromConsult }) {
       {sorted.map(b => (
         <div key={b.id} className="card" style={{marginBottom:10}}>
           <div style={{display:'flex',alignItems:'flex-start',justifyContent:'space-between',gap:10}}>
-            <div style={{flex:1,minWidth:0}}>
+            <div style={{flex:1,minWidth:0,cursor:'pointer'}} onClick={()=>toggleExpand(b.id)}>
               <div style={{fontSize:14,fontWeight:500,display:'flex',alignItems:'center',gap:6,flexWrap:'wrap'}}>
+                <span style={{color:'var(--text3)',fontSize:11}}>{expanded.has(b.id)?'▾':'▸'}</span>
                 {b.name}
                 <span className={`badge ${b.status==='sent'?'badge-g':'badge-o'}`}>{b.status==='sent'?'발송완료':'발송대기'}</span>
                 <span className={`badge ${b.answers&&b.answers.length>0?'badge-g':'badge-b'}`}>{b.answers&&b.answers.length>0?'설문 완료':'설문 미작성'}</span>
@@ -161,13 +168,14 @@ export default function ConsultBookings({ onRegisterFromConsult }) {
               </div>
               <div style={{fontSize:12,color:'var(--text3)',marginTop:4}}>{b.phone} · {b.trainer} 트레이너</div>
               {b.desiredAt && <div style={{fontSize:12,color:'var(--text3)',marginTop:2}}>희망 상담: {b.desiredAt.replace('T',' ')}</div>}
-              {b.memo && <div style={{fontSize:12,color:'var(--text2)',marginTop:4}}>📝 {b.memo}</div>}
             </div>
             <div style={{display:'flex',gap:6,flexShrink:0}}>
               <button className="btn btn-outline" style={{padding:'5px 10px',fontSize:12}} onClick={()=>openEdit(b)}>수정</button>
               <button className="btn btn-danger" style={{padding:'5px 10px',fontSize:12}} onClick={()=>remove(b.id)}>삭제</button>
             </div>
           </div>
+          {expanded.has(b.id) && <>
+          {b.memo && <div style={{fontSize:12,color:'var(--text2)',marginTop:8}}>📝 {b.memo}</div>}
           {b.answers && b.answers.length>0 && (
             <div style={{marginTop:8,marginLeft:-20,marginRight:-20,padding:'8px 20px',background:'var(--surface1)'}}>
               {b.answers.map((a,i)=>(
@@ -201,6 +209,7 @@ export default function ConsultBookings({ onRegisterFromConsult }) {
           {b.outcome==='hold' && (
             <button className="btn btn-outline" style={{width:'100%',marginTop:6,padding:8,fontSize:12}} onClick={()=>openAdModal(b)}>📣 광고 문자 보내기</button>
           )}
+          </>}
         </div>
       ))}
       {form && (
