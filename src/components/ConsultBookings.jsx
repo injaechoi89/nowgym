@@ -24,6 +24,7 @@ export default function ConsultBookings({ onRegisterFromConsult }) {
   const [tab, setTab] = useState('all')
   const [adModal, setAdModal] = useState(null)
   const [sendingAd, setSendingAd] = useState(false)
+  const [guideLoadingId, setGuideLoadingId] = useState(null)
 
   const filtered = tab==='hold' ? bookings.filter(b=>b.outcome==='hold') : bookings
   const sorted = filtered.slice().sort((a,b) => (a.desiredAt||'').localeCompare(b.desiredAt||''))
@@ -45,6 +46,24 @@ export default function ConsultBookings({ onRegisterFromConsult }) {
     setBookings(list => list.map(x => x.id===b.id ? {...x, outcome} : x))
     if (outcome==='converted' && onRegisterFromConsult) {
       onRegisterFromConsult({name:b.name, phone:b.phone, trainer:b.trainer, goal:b.memo||''})
+    }
+  }
+
+  const generateGuide = async (b) => {
+    setGuideLoadingId(b.id)
+    try {
+      const res = await fetch('/api/consult-guide', {
+        method: 'POST',
+        headers: {'Content-Type':'application/json'},
+        body: JSON.stringify({name:b.name, trainer:b.trainer, answers:b.answers}),
+      })
+      const data = await res.json().catch(()=>({}))
+      if (!res.ok) { alert(data.error || 'AI 가이드 생성에 실패했어요.'); return }
+      setBookings(list => list.map(x => x.id===b.id ? {...x, aiGuide:data.text} : x))
+    } catch {
+      alert('AI 가이드 생성 중 문제가 생겼어요. 잠시 후 다시 시도해주세요.')
+    } finally {
+      setGuideLoadingId(null)
     }
   }
 
@@ -157,6 +176,19 @@ export default function ConsultBookings({ onRegisterFromConsult }) {
                   <div style={{color:'var(--text)',fontWeight:600}}>{a.value}</div>
                 </div>
               ))}
+            </div>
+          )}
+          {b.answers && b.answers.length>0 && (
+            <div style={{marginTop:10}}>
+              {b.aiGuide && (
+                <div style={{background:'var(--blue-light)',borderRadius:'var(--radius)',padding:'10px 12px',marginBottom:8}}>
+                  <div style={{fontSize:11,fontWeight:700,color:'var(--blue-dark)',marginBottom:5}}>🤖 AI 상담 가이드</div>
+                  <div style={{fontSize:12.5,color:'var(--text)',lineHeight:1.6,whiteSpace:'pre-wrap'}}>{b.aiGuide}</div>
+                </div>
+              )}
+              <button className="btn btn-outline" style={{width:'100%',padding:8,fontSize:12}} disabled={guideLoadingId===b.id} onClick={()=>generateGuide(b)}>
+                {guideLoadingId===b.id ? 'AI 가이드 생성 중…' : (b.aiGuide ? '🤖 AI 가이드 다시 생성' : '🤖 AI 상담 가이드 보기')}
+              </button>
             </div>
           )}
           <button className="btn btn-kk" style={{width:'100%',marginTop:10,padding:9,fontSize:13}} disabled={sendingId===b.id} onClick={()=>sendAlimtalk(b)}>
