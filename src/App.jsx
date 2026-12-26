@@ -44,6 +44,7 @@ export default function App() {
   const [diaryJump, setDiaryJump] = useState(null)
   const [taskJump, setTaskJump] = useState(null)
   const [contractJump, setContractJump] = useState(null)
+  const [contractPrefill, setContractPrefill] = useState(null)
   const [notifs, setNotifs] = useState([])
   const [notifOpen, setNotifOpen] = useState(false)
 
@@ -103,6 +104,11 @@ export default function App() {
 
   const goToContract = (memberId) => {
     setContractJump(memberId)
+    setPage('contract')
+  }
+
+  const goToNewContract = (prefill) => {
+    setContractPrefill(prefill)
     setPage('contract')
   }
 
@@ -191,7 +197,7 @@ export default function App() {
           </div>
         </div>
         <div className="content">
-          <Page role={role} myTrainer={myTrainer} onOpenDiary={goToDiary} diaryJump={diaryJump} onDiaryJumpHandled={()=>setDiaryJump(null)} onNavigate={goPage} onOpenTodayTask={goToTodayTask} taskJump={taskJump} onTaskJumpHandled={()=>setTaskJump(null)} onOpenContract={goToContract} contractJump={contractJump} onContractJumpHandled={()=>setContractJump(null)} />
+          <Page role={role} myTrainer={myTrainer} onOpenDiary={goToDiary} diaryJump={diaryJump} onDiaryJumpHandled={()=>setDiaryJump(null)} onNavigate={goPage} onOpenTodayTask={goToTodayTask} taskJump={taskJump} onTaskJumpHandled={()=>setTaskJump(null)} onOpenContract={goToContract} contractJump={contractJump} onContractJumpHandled={()=>setContractJump(null)} onRegisterFromConsult={goToNewContract} contractPrefill={contractPrefill} onContractPrefillHandled={()=>setContractPrefill(null)} />
         </div>
       </div>
     </div>

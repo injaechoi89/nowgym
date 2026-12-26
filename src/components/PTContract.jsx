@@ -2,7 +2,7 @@ import {useState, useEffect} from 'react'
 import {useSyncedState} from '../useSyncedState.js'
 import {TODAY,TRAINERS,PRODUCTS_INIT,PT_MEMBERS_INIT,PT_DATA,WD,fmt,fmtDate,toDateInput,addWeeks,genToken,TRAINER_FULL_NAME} from '../data.js'
 import {shareKakaoText} from '../kakaoShare.js'
-export default function PTContract({role, myTrainer, contractJump, onContractJumpHandled}) {
+export default function PTContract({role, myTrainer, contractJump, onContractJumpHandled, contractPrefill, onContractPrefillHandled}) {
   const isOwner = role==='원장님'
   const [members,setMembers]=useSyncedState('nowgym-pt-members', PT_MEMBERS_INIT)
   const [, setPtData]=useSyncedState('nowgym-pt-schedule', PT_DATA)
@@ -56,6 +56,15 @@ export default function PTContract({role, myTrainer, contractJump, onContractJum
     }
     onContractJumpHandled&&onContractJumpHandled()
   }, [contractJump, members])
+  useEffect(()=>{
+    if(!contractPrefill)return
+    const start=toDateInput(TODAY)
+    const prod=products.find(p=>p.id==='f10')||products[3]||products[0]
+    const trainer=contractPrefill.trainer||(isOwner?'인재':myTrainer)
+    setForm({name:contractPrefill.name||'',phone:contractPrefill.phone||'',birth:'',gender:'남',trainer,goal:contractPrefill.goal||'',regType:'신규',payMethod:'카드',start,actual:'',staff:trainer,productId:prod.id,...defaultsFor(start,prod)})
+    setCur(null);setRenewMode(false);setEditContractId(null);setView('form')
+    onContractPrefillHandled&&onContractPrefillHandled()
+  }, [contractPrefill])
   const notifyNewMember=(name,trainer,regType)=>{
     fetch('/api/notify-new-member',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name,trainer,regType})}).catch(()=>{})
   }

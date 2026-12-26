@@ -7,12 +7,47 @@ const emptyForm = () => ({id:null, name:'', phone:'', trainer:TRAINERS[0].name, 
 // 아직 정식 PT회원으로 등록되기 전, 상담을 예약한 분을 기록하는 화면입니다. 예약마다 고유 토큰을
 // 가진 설문 페이지가 자동으로 생기고(ConsultSurveyView), "카카오 알림 발송" 버튼은 알림톡
 // 발송대행사 연동(서버의 /api/send-consult-alimtalk)이 설정돼야 실제로 동작합니다.
-export default function ConsultBookings() {
+const adTemplate = name => `(광고) [나우짐] ${name}님, 상담 때 좋은 시간이었어요! 운동 시작하고 싶으실 때 언제든 편하게 연락주세요 :) 문의 053-965-0513\n무료수신거부 053-965-0513`
+
+export default function ConsultBookings({ onRegisterFromConsult }) {
   const [bookings, setBookings] = useSyncedState(CONSULT_STORE_KEY, CONSULT_INIT)
   const [form, setForm] = useState(null)
   const [sendingId, setSendingId] = useState(null)
+  const [tab, setTab] = useState('all')
+  const [adModal, setAdModal] = useState(null)
+  const [sendingAd, setSendingAd] = useState(false)
 
-  const sorted = bookings.slice().sort((a,b) => (a.desiredAt||'').localeCompare(b.desiredAt||''))
+  const filtered = tab==='hold' ? bookings.filter(b=>b.outcome==='hold') : bookings
+  const sorted = filtered.slice().sort((a,b) => (a.desiredAt||'').localeCompare(b.desiredAt||''))
+  const holdCount = bookings.filter(b=>b.outcome==='hold').length
+
+  const setOutcome = (b, outcome) => {
+    setBookings(list => list.map(x => x.id===b.id ? {...x, outcome} : x))
+    if (outcome==='converted' && onRegisterFromConsult) {
+      onRegisterFromConsult({name:b.name, phone:b.phone, trainer:b.trainer, goal:b.memo||''})
+    }
+  }
+
+  const openAdModal = (b) => setAdModal({ id:b.id, name:b.name, phone:b.phone, text: adTemplate(b.name), agree:false })
+  const sendAd = async () => {
+    if (!adModal.agree) { alert('광고성 정보 수신 동의를 받은 분인지 먼저 확인해주세요.'); return }
+    setSendingAd(true)
+    try {
+      const res = await fetch('/api/send-ad-sms', {
+        method: 'POST',
+        headers: {'Content-Type':'application/json'},
+        body: JSON.stringify({phone:adModal.phone, text:adModal.text}),
+      })
+      const data = await res.json().catch(()=>({}))
+      if (!res.ok) { alert(data.error || '발송에 실패했어요.'); return }
+      alert(`${adModal.name}님에게 문자를 발송했어요.`)
+      setAdModal(null)
+    } catch {
+      alert('발송 중 문제가 생겼어요. 잠시 후 다시 시도해주세요.')
+    } finally {
+      setSendingAd(false)
+    }
+  }
 
   const openNew = () => setForm(emptyForm())
   const openEdit = (b) => setForm({...b})
@@ -52,10 +87,14 @@ export default function ConsultBookings() {
 
   return (
     <div>
-      <div style={{display:'flex',justifyContent:'flex-end',marginBottom:14}}>
+      <div style={{display:'flex',justifyContent:'space-between',alignItems:'center',marginBottom:14,gap:10,flexWrap:'wrap'}}>
+        <div style={{display:'flex',gap:6}}>
+          <button className={`btn ${tab==='all'?'btn-g':'btn-outline'}`} style={{padding:'6px 12px',fontSize:12}} onClick={()=>setTab('all')}>전체</button>
+          <button className={`btn ${tab==='hold'?'btn-g':'btn-outline'}`} style={{padding:'6px 12px',fontSize:12}} onClick={()=>setTab('hold')}>⏸ 보류 {holdCount>0?`(${holdCount})`:''}</button>
+        </div>
         <button className="btn btn-g" onClick={openNew}>+ 상담 예약 추가</button>
       </div>
-      {sorted.length===0 && <div className="empty-state">등록된 상담 예약이 없어요.</div>}
+      {sorted.length===0 && <div className="empty-state">{tab==='hold'?'보류 처리된 상담이 없어요.':'등록된 상담 예약이 없어요.'}</div>}
       {sorted.map(b => (
         <div key={b.id} className="card" style={{marginBottom:10}}>
           <div style={{display:'flex',alignItems:'flex-start',justifyContent:'space-between',gap:10}}>
@@ -64,6 +103,8 @@ export default function ConsultBookings() {
                 {b.name}
                 <span className={`badge ${b.status==='sent'?'badge-g':'badge-o'}`}>{b.status==='sent'?'발송완료':'발송대기'}</span>
                 <span className={`badge ${b.answers&&b.answers.length>0?'badge-g':'badge-b'}`}>{b.answers&&b.answers.length>0?'설문 완료':'설문 미작성'}</span>
+                {b.outcome==='converted' && <span className="badge badge-g">✅ 등록완료</span>}
+                {b.outcome==='hold' && <span className="badge badge-o">⏸ 보류</span>}
               </div>
               <div style={{fontSize:12,color:'var(--text3)',marginTop:4}}>{b.phone} · {b.trainer} 트레이너</div>
               {b.desiredAt && <div style={{fontSize:12,color:'var(--text3)',marginTop:2}}>희망 상담: {b.desiredAt.replace('T',' ')}</div>}
@@ -71,9 +112,9 @@ export default function ConsultBookings() {
               {b.answers && b.answers.length>0 && (
                 <div style={{marginTop:8,padding:'8px 10px',background:'var(--surface1)',borderRadius:'var(--radius)'}}>
                   {b.answers.map((a,i)=>(
-                    <div key={i} style={{fontSize:12,marginBottom:4}}>
-                      <span style={{color:'var(--text3)'}}>{a.label}: </span>
-                      <span style={{color:'var(--text2)'}}>{a.value}</span>
+                    <div key={i} style={{fontSize:12,padding:'8px 0',borderBottom:i<b.answers.length-1?'1px solid var(--border)':'none'}}>
+                      <div style={{color:'var(--text3)',marginBottom:3}}>{a.label}</div>
+                      <div style={{color:'var(--text)',fontWeight:600}}>{a.value}</div>
                     </div>
                   ))}
                 </div>
@@ -87,6 +128,13 @@ export default function ConsultBookings() {
           <button className="btn btn-kk" style={{width:'100%',marginTop:10,padding:9,fontSize:13}} disabled={sendingId===b.id} onClick={()=>sendAlimtalk(b)}>
             {sendingId===b.id ? '발송 중…' : '💬 카카오 알림 발송 (설문지+상담안내)'}
           </button>
+          <div style={{display:'flex',gap:6,marginTop:8}}>
+            <button className="btn btn-outline" style={{flex:1,padding:8,fontSize:12}} onClick={()=>setOutcome(b,'converted')}>✅ 등록완료 → 회원 등록</button>
+            <button className="btn btn-outline" style={{flex:1,padding:8,fontSize:12}} onClick={()=>setOutcome(b,'hold')}>⏸ 보류</button>
+          </div>
+          {b.outcome==='hold' && (
+            <button className="btn btn-outline" style={{width:'100%',marginTop:6,padding:8,fontSize:12}} onClick={()=>openAdModal(b)}>📣 광고 문자 보내기</button>
+          )}
         </div>
       ))}
       {form && (
@@ -118,6 +166,32 @@ export default function ConsultBookings() {
             <div className="modal-btns">
               <button className="btn btn-outline" onClick={()=>setForm(null)}>취소</button>
               <button className="btn btn-g" onClick={save}>저장</button>
+            </div>
+          </div>
+        </div>
+      )}
+      {adModal && (
+        <div className="modal-backdrop" onClick={e=>e.target===e.currentTarget&&setAdModal(null)}>
+          <div className="modal">
+            <div className="modal-title">{adModal.name}님께 광고 문자 보내기</div>
+            <div style={{fontSize:12,color:'var(--text3)',marginBottom:10,lineHeight:1.6}}>
+              광고성 문자는 사전에 수신 동의를 받은 분께만 보낼 수 있어요(정보통신망법). "(광고)" 표시와 수신거부 안내는 자동으로 들어가 있어요.
+            </div>
+            <div style={{marginBottom:10}}>
+              <label style={{fontSize:12,color:'var(--text3)',display:'block',marginBottom:4}}>연락처</label>
+              <input type="text" value={adModal.phone} readOnly style={{width:'100%'}}/>
+            </div>
+            <div style={{marginBottom:10}}>
+              <label style={{fontSize:12,color:'var(--text3)',display:'block',marginBottom:4}}>메시지 내용</label>
+              <textarea value={adModal.text} onChange={e=>setAdModal(m=>({...m,text:e.target.value}))} rows={5} style={{width:'100%'}}/>
+            </div>
+            <label style={{display:'flex',alignItems:'flex-start',gap:8,fontSize:12,color:'var(--text2)',marginBottom:14,cursor:'pointer'}}>
+              <input type="checkbox" checked={adModal.agree} onChange={e=>setAdModal(m=>({...m,agree:e.target.checked}))} style={{marginTop:2}}/>
+              이 회원님께 광고성 정보 수신 동의를 받았음을 확인했어요.
+            </label>
+            <div className="modal-btns">
+              <button className="btn btn-outline" onClick={()=>setAdModal(null)}>취소</button>
+              <button className="btn btn-g" disabled={sendingAd} onClick={sendAd}>{sendingAd?'발송 중…':'문자 발송'}</button>
             </div>
           </div>
         </div>
