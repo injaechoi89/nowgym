@@ -159,7 +159,7 @@ export default function ConsultBookings({ onRegisterFromConsult }) {
           <div style={{display:'flex',alignItems:'flex-start',justifyContent:'space-between',gap:10}}>
             <div style={{flex:1,minWidth:0,cursor:'pointer'}} onClick={()=>toggleExpand(b.id)}>
               <div style={{fontSize:14,fontWeight:500,display:'flex',alignItems:'center',gap:6,flexWrap:'wrap'}}>
-                <span style={{color:'var(--text3)',fontSize:11}}>{expanded.has(b.id)?'▾':'▸'}</span>
+                <span style={{color:'var(--text2)',fontSize:18,fontWeight:700,lineHeight:1}}>{expanded.has(b.id)?'▾':'▸'}</span>
                 {b.name}
                 <span className={`badge ${b.status==='sent'?'badge-g':'badge-o'}`}>{b.status==='sent'?'발송완료':'발송대기'}</span>
                 <span className={`badge ${b.answers&&b.answers.length>0?'badge-g':'badge-b'}`}>{b.answers&&b.answers.length>0?'설문 완료':'설문 미작성'}</span>
