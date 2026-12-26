@@ -15,6 +15,7 @@ import Login from './components/Login.jsx'
 import MemberDiaryView from './components/MemberDiaryView.jsx'
 import ExerciseInfoView from './components/ExerciseInfoView.jsx'
 import ContractInfoView from './components/ContractInfoView.jsx'
+import ReviewInfoView from './components/ReviewInfoView.jsx'
 import TrainerProfileView from './components/TrainerProfileView.jsx'
 import Supplies from './components/Supplies.jsx'
 import ConsultBookings from './components/ConsultBookings.jsx'
@@ -58,6 +59,9 @@ export default function App() {
   if (memberToken) {
     if (urlParams.get('page') === 'contract') {
       return <ContractInfoView token={memberToken} contractId={urlParams.get('cid')} />
+    }
+    if (urlParams.get('page') === 'review') {
+      return <ReviewInfoView token={memberToken} />
     }
     return <MemberDiaryView token={memberToken} />
   }

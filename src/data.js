@@ -63,6 +63,12 @@ export const CONSULT_SETTINGS_INIT = {
     {id: 'q4', label: '트레이너에게 전달하고 싶은 특이사항이 있다면 적어주세요.'},
   ],
 }
+// PT 만료 임박 시 보내는 리뷰 요청 알림톡의 "자세히 보기" 랜딩 페이지에 쓰는 설정(혜택 문구 + 네이버플레이스 리뷰 링크).
+export const REVIEW_SETTINGS_STORE_KEY = 'nowgym-review-settings'
+export const REVIEW_SETTINGS_INIT = {
+  benefitText: '리뷰를 남겨주시면 다음 PT 등록 시 소정의 할인 혜택을 드려요!',
+  naverUrl: '',
+}
 // 회원이 로그인 없이 본인 운동일지를 볼 수 있는 링크에 쓰는, 추측하기 어려운 토큰을 만듭니다.
 export function genToken(){
   return crypto.randomUUID ? crypto.randomUUID().replace(/-/g,'') : Math.random().toString(36).slice(2)+Date.now().toString(36)

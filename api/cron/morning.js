@@ -11,7 +11,7 @@ function dateKeyOf(d) {
 }
 
 // 매일 아침(KST): (1) 오늘 내 PT 예약 알림, (2) 3일 후 휴일근무 등록 알림, (3) 매월 1일 급여 확인 알림,
-// (4) PT 만료 3일 전 회원 알림톡, (5) PT 만료일 당일 리뷰 요청 알림톡
+// (4) PT 만료 14일 전 잔여 횟수 소진 안내 알림톡, (5) PT 만료 1일 전 리뷰 요청 알림톡
 // (4), (5)는 솔라피에서 "PT 잔여 기간 안내" / "PT 리뷰 요청" 알림톡 템플릿이 승인되고
 // SOLAPI_TEMPLATE_ID_EXPIRY / SOLAPI_TEMPLATE_ID_REVIEW 환경변수가 등록돼야 실제로 발송됩니다.
 export default async function handler(req, res) {
@@ -19,6 +19,8 @@ export default async function handler(req, res) {
   try {
     const todayKey = kstDateKey(0)
     const in3Key = kstDateKey(3)
+    const in14Key = kstDateKey(14)
+    const in1Key = kstDateKey(1)
     const today = kstDate(0)
 
     const ptData = await readStore('nowgym-pt-schedule', {})
@@ -71,12 +73,12 @@ export default async function handler(req, res) {
         const latestContract = m.contracts && m.contracts.length ? m.contracts[m.contracts.length - 1] : null
         const contractId = latestContract ? latestContract.id : null
 
-        if (expiryTemplateId && expireKeyStr === in3Key && m.expiryNotifiedFor !== contractId) {
+        if (expiryTemplateId && expireKeyStr === in14Key && m.expiryNotifiedFor !== contractId) {
           const contractUrl = m.token ? `https://nowgym.vercel.app/?member=${m.token}&page=contract${contractId ? `&cid=${contractId}` : ''}` : ''
           await messageService.send({
             to: m.phone.replace(/\D/g, ''),
             kakaoOptions: { pfId, templateId: expiryTemplateId, variables: {
-              '#{회원명}': m.name, '#{잔여내용}': '3일', '#{트레이너명}': m.trainer || '', '#{상세보기}': contractUrl,
+              '#{회원명}': m.name, '#{잔여내용}': '14일', '#{트레이너명}': m.trainer || '', '#{상세보기}': contractUrl,
             }},
           }).catch(() => {})
           m.expiryNotifiedFor = contractId
@@ -84,11 +86,12 @@ export default async function handler(req, res) {
           expirySent++
         }
 
-        if (reviewTemplateId && expireKeyStr === todayKey && m.reviewRequestedFor !== contractId) {
+        if (reviewTemplateId && expireKeyStr === in1Key && m.reviewRequestedFor !== contractId) {
+          const reviewUrl = m.token ? `https://nowgym.vercel.app/?member=${m.token}&page=review` : ''
           await messageService.send({
             to: m.phone.replace(/\D/g, ''),
             kakaoOptions: { pfId, templateId: reviewTemplateId, variables: {
-              '#{회원명}': m.name, '#{트레이너명}': m.trainer || '',
+              '#{회원명}': m.name, '#{트레이너명}': m.trainer || '', '#{상세보기}': reviewUrl,
             }},
           }).catch(() => {})
           m.reviewRequestedFor = contractId

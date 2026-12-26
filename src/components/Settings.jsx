@@ -4,7 +4,7 @@ import { getHolBonusSettings, setHolBonusSettings, subscribeHolBonusSettings } f
 import { getPtHoursSettings, setPtHoursSettingsFor, subscribePtHoursSettings } from '../ptHoursSettings.js'
 import { useSyncedState } from '../useSyncedState.js'
 import { getSyncedValue, setSyncedValue } from '../docStore.js'
-import { EXERCISES_INIT, PRODUCTS_INIT, TRAINERS, TRAINER_FULL_NAME, TRAINER_PROFILE_STORE_KEY, TRAINER_PROFILE_INIT, CONSULT_SETTINGS_STORE_KEY, CONSULT_SETTINGS_INIT, SALARY_POLICY_INIT, VACATION_QUOTA_INIT } from '../data.js'
+import { EXERCISES_INIT, PRODUCTS_INIT, TRAINERS, TRAINER_FULL_NAME, TRAINER_PROFILE_STORE_KEY, TRAINER_PROFILE_INIT, CONSULT_SETTINGS_STORE_KEY, CONSULT_SETTINGS_INIT, SALARY_POLICY_INIT, VACATION_QUOTA_INIT, REVIEW_SETTINGS_STORE_KEY, REVIEW_SETTINGS_INIT } from '../data.js'
 import { readFileAsDataUrl, processImage } from '../photoUtils.js'
 import { exercisePhotoKey } from '../exercisePhotos.js'
 import { trainerPhotoKey } from '../trainerPhotos.js'
@@ -56,6 +56,7 @@ export default function Settings({ role, myTrainer }) {
   const [vacQuota, setVacQuota] = useSyncedState('nowgym-vacation-quota', VACATION_QUOTA_INIT)
   const [trainerProfiles, setTrainerProfiles] = useSyncedState(TRAINER_PROFILE_STORE_KEY, TRAINER_PROFILE_INIT)
   const [consultSettings, setConsultSettings] = useSyncedState(CONSULT_SETTINGS_STORE_KEY, CONSULT_SETTINGS_INIT)
+  const [reviewSettings, setReviewSettings] = useSyncedState(REVIEW_SETTINGS_STORE_KEY, REVIEW_SETTINGS_INIT)
   const [tpForm, setTpForm] = useState(null)
   const [tpUploading, setTpUploading] = useState(false)
   const [pushStatus, setPushStatus] = useState('default')
@@ -498,6 +499,19 @@ export default function Settings({ role, myTrainer }) {
                 <button className="btn btn-danger" style={{padding:'5px 10px',fontSize:12,flexShrink:0}} onClick={()=>removeConsultQuestion(q.id)}>삭제</button>
               </div>
             ))}
+          </Collapsible>
+          <Collapsible title="PT 리뷰 요청 랜딩 페이지">
+            <p style={{fontSize:13,color:'var(--text3)',margin:'6px 0 14px'}}>
+              PT 만료 임박 리뷰 요청 알림톡의 "자세히 보기" 버튼을 누르면 보여지는 페이지 내용이에요.
+            </p>
+            <div style={{marginBottom:14}}>
+              <label style={{fontSize:12,color:'var(--text3)',display:'block',marginBottom:4}}>혜택 안내 문구</label>
+              <textarea value={reviewSettings.benefitText} onChange={e=>setReviewSettings(s=>({...s,benefitText:e.target.value}))} rows={3} style={{width:'100%',boxSizing:'border-box'}}/>
+            </div>
+            <div>
+              <label style={{fontSize:12,color:'var(--text3)',display:'block',marginBottom:4}}>네이버플레이스 리뷰 작성 링크</label>
+              <input type="text" value={reviewSettings.naverUrl} onChange={e=>setReviewSettings(s=>({...s,naverUrl:e.target.value}))} placeholder="https://naver.me/..." style={{width:'100%'}}/>
+            </div>
           </Collapsible>
           <Collapsible title="PT 상품 관리">
             <div style={{display:'flex',justifyContent:'flex-end',marginBottom:10}}>
