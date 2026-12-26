@@ -4,7 +4,7 @@ import { getHolBonusSettings, setHolBonusSettings, subscribeHolBonusSettings } f
 import { getPtHoursSettings, setPtHoursSettingsFor, subscribePtHoursSettings } from '../ptHoursSettings.js'
 import { useSyncedState } from '../useSyncedState.js'
 import { getSyncedValue, setSyncedValue } from '../docStore.js'
-import { EXERCISES_INIT, PRODUCTS_INIT, TRAINERS, TRAINER_FULL_NAME, TRAINER_PROFILE_STORE_KEY, TRAINER_PROFILE_INIT, CONSULT_SETTINGS_STORE_KEY, CONSULT_SETTINGS_INIT, SALARY_POLICY_INIT, VACATION_QUOTA_INIT, REVIEW_SETTINGS_STORE_KEY, REVIEW_SETTINGS_INIT } from '../data.js'
+import { EXERCISES_INIT, PRODUCTS_INIT, TRAINERS, TRAINER_FULL_NAME, TRAINER_PROFILE_STORE_KEY, TRAINER_PROFILE_INIT, CONSULT_SETTINGS_STORE_KEY, CONSULT_SETTINGS_INIT, SALARY_POLICY_INIT, VACATION_QUOTA_INIT, REVIEW_SETTINGS_STORE_KEY, REVIEW_SETTINGS_INIT, DELETED_EXERCISES_STORE_KEY, DELETED_EXERCISES_INIT } from '../data.js'
 import { readFileAsDataUrl, processImage } from '../photoUtils.js'
 import { exercisePhotoKey } from '../exercisePhotos.js'
 import { trainerPhotoKey } from '../trainerPhotos.js'
@@ -46,6 +46,7 @@ export default function Settings({ role, myTrainer }) {
   const [ptHoursAll, setPtHoursAllState] = useState(getPtHoursSettings())
   const [ptHoursSavedMsg, setPtHoursSavedMsg] = useState('')
   const [exercises, setExercises] = useSyncedState('nowgym-exercises', EXERCISES_INIT)
+  const [deletedExercises, setDeletedExercises] = useSyncedState(DELETED_EXERCISES_STORE_KEY, DELETED_EXERCISES_INIT)
   const [exForm, setExForm] = useState(null)
   const [exView, setExView] = useState(null)
   const [exPreview, setExPreview] = useState(null)
@@ -140,9 +141,20 @@ export default function Settings({ role, myTrainer }) {
     setExForm(null)
   }
   const deleteEx = (id) => {
-    if (!window.confirm('이 운동 종목을 삭제할까요?')) return
+    if (!window.confirm('이 운동 종목을 삭제할까요? 삭제 기록에서 나중에 복구할 수 있어요.')) return
+    const ex = exercises.find(x => x.id === id)
     setExercises(list => list.filter(x => x.id !== id))
-    setSyncedValue(exercisePhotoKey(id), '', '')
+    if (ex) setDeletedExercises(list => [{...ex, deletedAt:Date.now(), deletedBy:creatorId}, ...list].slice(0,50))
+  }
+  const restoreEx = (entry) => {
+    const {deletedAt, deletedBy, ...ex} = entry
+    setExercises(list => [...list, ex])
+    setDeletedExercises(list => list.filter(x => x.id !== entry.id))
+  }
+  const purgeDeletedEx = (entry) => {
+    if (!window.confirm('이 기록을 완전히 삭제할까요? 더 이상 복구할 수 없어요.')) return
+    setDeletedExercises(list => list.filter(x => x.id !== entry.id))
+    setSyncedValue(exercisePhotoKey(entry.id), '', '')
   }
 
   const canEditTrainer = name => isOwner || name === myTrainer
@@ -319,6 +331,7 @@ export default function Settings({ role, myTrainer }) {
         </div>
       )}
       {tab==='exercises' && (
+      <>
       <Collapsible title="운동 종목 관리" defaultOpen>
         <div style={{display:'flex',justifyContent:'space-between',alignItems:'center',gap:10,marginBottom:14}}>
           <p style={{fontSize:13,color:'var(--text3)',margin:0}}>
@@ -416,6 +429,24 @@ export default function Settings({ role, myTrainer }) {
           </div>
         )}
       </Collapsible>
+      <Collapsible title="🗑 삭제된 운동 종목">
+        <p style={{fontSize:13,color:'var(--text3)',margin:'6px 0 14px'}}>
+          최근에 삭제한 운동 종목이에요. 실수로 지웠다면 복구할 수 있어요(최근 50개까지 보관).
+        </p>
+        {deletedExercises.length===0 && <div style={{textAlign:'center',padding:'1.5rem',color:'var(--text3)',fontSize:13}}>삭제된 운동 종목이 없어요.</div>}
+        {deletedExercises.map(entry => (
+          <div key={entry.id} className="rrow" style={{gap:8}}>
+            {entry.hasPhoto && <ExercisePhoto exerciseId={entry.id} style={{width:28,height:28,borderRadius:6,objectFit:'cover',cursor:'pointer'}} onClick={setExPreview}/>}
+            <div style={{flex:1,minWidth:0}}>
+              <div style={{fontSize:13}}>{entry.name} <span style={{fontSize:11,color:'var(--text3)'}}>· {entry.category}</span></div>
+              <div style={{fontSize:11,color:'var(--text3)'}}>{new Date(entry.deletedAt).toLocaleString('ko-KR')} · {entry.deletedBy==='원장님'?'원장님':`${entry.deletedBy} 선생님`} 삭제</div>
+            </div>
+            <button className="btn btn-g" style={{padding:'5px 10px',fontSize:12}} onClick={()=>restoreEx(entry)}>복구</button>
+            <button className="btn btn-danger" style={{padding:'5px 10px',fontSize:12}} onClick={()=>purgeDeletedEx(entry)}>완전 삭제</button>
+          </div>
+        ))}
+      </Collapsible>
+      </>
       )}
       {tab==='general' && (
         <>
