@@ -130,6 +130,29 @@ export default function Settings({ role, myTrainer }) {
     }
   }
   const canEditEx = ex => isOwner || ex.createdBy === creatorId
+  const [fillingDesc, setFillingDesc] = useState(false)
+  const fillMissingDescs = async () => {
+    const targets = exercises.filter(ex => !ex.desc || !ex.desc.trim())
+    if (!targets.length) { alert('설명이 비어있는 종목이 없어요.'); return }
+    if (!window.confirm(`설명이 없는 ${targets.length}개 종목에 AI가 운동 방법을 채워 넣을까요? (저장 후 내용은 각 종목 수정에서 확인/수정할 수 있어요)`)) return
+    setFillingDesc(true)
+    try {
+      const res = await fetch('/api/exercise-desc-bulk', {
+        method: 'POST',
+        headers: {'Content-Type':'application/json'},
+        body: JSON.stringify({ items: targets.map(ex => ({id:ex.id, name:ex.name, category:ex.category})) }),
+      })
+      const data = await res.json().catch(()=>({}))
+      if (!res.ok) { alert(data.error || 'AI 설명 생성에 실패했어요.'); return }
+      const byId = Object.fromEntries((data.results||[]).map(r => [r.id, r.desc]))
+      setExercises(list => list.map(ex => byId[ex.id] ? {...ex, desc: byId[ex.id]} : ex))
+      alert(`${Object.keys(byId).length}개 종목에 설명을 채워 넣었어요.`)
+    } catch {
+      alert('AI 설명 생성 중 문제가 생겼어요. 잠시 후 다시 시도해주세요.')
+    } finally {
+      setFillingDesc(false)
+    }
+  }
   const saveEx = () => {
     if (!exForm.category.trim() || !exForm.name.trim()) { alert('운동 부위와 운동명을 입력해주세요'); return }
     const id = exForm.id || 'ex'+Date.now()
@@ -319,7 +342,8 @@ export default function Settings({ role, myTrainer }) {
       )}
       {tab==='exercises' && (
       <Collapsible title="운동 종목 관리" defaultOpen>
-        <div style={{display:'flex',justifyContent:'flex-end',marginBottom:10}}>
+        <div style={{display:'flex',justifyContent:'flex-end',gap:6,marginBottom:10}}>
+          <button className="btn btn-outline" style={{padding:'6px 14px',fontSize:12,flexShrink:0}} disabled={fillingDesc} onClick={fillMissingDescs}>{fillingDesc?'AI 생성 중…':'🤖 설명 없는 종목 AI로 채우기'}</button>
           <button className="btn btn-g" style={{padding:'6px 14px',fontSize:12,flexShrink:0}} onClick={openNewEx}>+ 종목 추가</button>
         </div>
         <p style={{fontSize:13,color:'var(--text3)',margin:'6px 0 14px'}}>
