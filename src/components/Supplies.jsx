@@ -56,10 +56,10 @@ export default function Supplies({ myTrainer }) {
     const needsOrder = !s.needsOrder
     setSupplies(list => list.map(x => x.id===s.id ? {...x, needsOrder} : x))
     if (needsOrder) {
-      fetch('/api/notify-supply-order', {
+      fetch('/api/notify', {
         method: 'POST',
         headers: {'Content-Type':'application/json'},
-        body: JSON.stringify({name:s.name, trainer:myTrainer, location:s.location}),
+        body: JSON.stringify({type:'supply-order', name:s.name, trainer:myTrainer, location:s.location}),
       }).catch(()=>{})
     }
   }

@@ -50,7 +50,7 @@ export default function Home({role, myTrainer, onNavigate, onOpenTodayTask, onOp
   const mySalary = calcTrainerSalaryForMonth(myTrainer, curKey, {salaryPolicies, holRecs, monthSales: MONTH_SALES, vacData, vacQuota})
 
   const notifyVacDecision = (req, approved) => {
-    fetch('/api/notify-vacation-decision', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({trainer:req.trainer, start:req.start, end:req.end, approved})}).catch(()=>{})
+    fetch('/api/notify', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({type:'vacation-decision', trainer:req.trainer, start:req.start, end:req.end, approved})}).catch(()=>{})
   }
   const approveVacRequest = (req) => {
     const keys = datesBetween(req.start, req.end)

@@ -66,7 +66,7 @@ export default function PTContract({role, myTrainer, contractJump, onContractJum
     onContractPrefillHandled&&onContractPrefillHandled()
   }, [contractPrefill])
   const notifyNewMember=(name,trainer,regType)=>{
-    fetch('/api/notify-new-member',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name,trainer,regType})}).catch(()=>{})
+    fetch('/api/notify',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({type:'new-member',name,trainer,regType})}).catch(()=>{})
   }
   const saveForm=()=>{
     const p=form.start.split('-'); const sd=new Date(+p[0],+p[1]-1,+p[2])

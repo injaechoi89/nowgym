@@ -86,7 +86,7 @@ export default function Salary({role, myTrainer}) {
   }
   const confirmSalary = () => {
     setConfirms(prev => ({...prev, [key]: {...(prev[key]||{}), [myTrainer]: Date.now()}}))
-    fetch('/api/notify-salary-confirm', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({trainer: myTrainer, monthLabel})}).catch(()=>{})
+    fetch('/api/notify', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({type:'salary-confirm', trainer: myTrainer, monthLabel})}).catch(()=>{})
   }
   const cancelConfirmSalary = () => {
     setConfirms(prev => { const mc = {...(prev[key]||{})}; delete mc[myTrainer]; return {...prev, [key]: mc} })
@@ -97,7 +97,7 @@ export default function Salary({role, myTrainer}) {
     if (!unconfirmedTrainers.length) return
     setRequesting(true)
     try {
-      await fetch('/api/notify-salary-request', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({trainers: unconfirmedTrainers, monthLabel})})
+      await fetch('/api/notify', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({type:'salary-request', trainers: unconfirmedTrainers, monthLabel})})
       alert(`${unconfirmedTrainers.join(', ')} 선생님에게 ${monthLabel} 급여 확인 요청을 보냈어요.`)
     } catch {
       alert('알림 발송에 실패했어요. 다시 시도해주세요.')

@@ -36,10 +36,10 @@ export default function NoticeBoard({ role, myTrainer }) {
     const n = {id:'nt'+Date.now(), author:myIdentity, content, createdAt:Date.now()}
     setNotices(list => [n, ...list])
     setNoticeForm(null)
-    fetch('/api/notify-notice', {
+    fetch('/api/notify', {
       method: 'POST',
       headers: {'Content-Type':'application/json'},
-      body: JSON.stringify({author:myIdentity, preview: content.slice(0,40)}),
+      body: JSON.stringify({type:'notice', author:myIdentity, preview: content.slice(0,40)}),
     }).catch(()=>{})
   }
   const deleteNotice = (n) => {

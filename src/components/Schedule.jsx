@@ -48,10 +48,10 @@ export default function Schedule({role, myTrainer}) {
     const req = {id:'vr'+Date.now(), trainer:effectiveTrainer, start:reqForm.start, end:reqForm.end, status:'pending', requestedAt:Date.now()}
     setVacRequests(list=>[...list, req])
     setReqForm(null)
-    fetch('/api/notify-vacation-request', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({trainer:effectiveTrainer, start:reqForm.start, end:reqForm.end, days:keys.length})}).catch(()=>{})
+    fetch('/api/notify', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({type:'vacation-request', trainer:effectiveTrainer, start:reqForm.start, end:reqForm.end, days:keys.length})}).catch(()=>{})
   }
   const notifyDecision = (req, approved) => {
-    fetch('/api/notify-vacation-decision', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({trainer:req.trainer, start:req.start, end:req.end, approved})}).catch(()=>{})
+    fetch('/api/notify', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({type:'vacation-decision', trainer:req.trainer, start:req.start, end:req.end, approved})}).catch(()=>{})
   }
   const approveRequest = (req) => {
     const keys = datesBetween(req.start, req.end)
