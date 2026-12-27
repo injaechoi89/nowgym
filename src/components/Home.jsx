@@ -75,9 +75,11 @@ export default function Home({role, myTrainer, onNavigate, onOpenTodayTask, onOp
   // 다 못 쓴 횟수가 남은 회원. 가장 급한(만료가 가깝거나 이미 지난) 순, 그다음 남은 횟수 많은 순.
   const [logs] = useSyncedState(WORKOUT_LOGS_STORE_KEY, WORKOUT_LOGS_INIT)
   const scopedMembers = isOwner ? members : members.filter(m=>m.trainer===myTrainer)
+  const [riskTrainerFilter, setRiskTrainerFilter] = useState('all')
   const riskMembers = scopedMembers
     .map(m => memberRiskInfo(m, logs[m.trainer]||[]))
     .filter(info => info && info.remaining>0 && info.daysLeft<=EXPIRY_WINDOW_DAYS)
+    .filter(info => !isOwner || riskTrainerFilter==='all' || info.mem.trainer===riskTrainerFilter)
     .sort((a,b) => a.daysLeft-b.daysLeft || b.remaining-a.remaining)
 
   const [riskKk, setRiskKk] = useState(null)
@@ -211,6 +213,14 @@ export default function Home({role, myTrainer, onNavigate, onOpenTodayTask, onOp
       )}
       <div className="card" style={{marginTop:isOwner?16:0}}>
         <div className="card-title">재등록 확인 필요 <span style={{fontSize:11,color:'var(--text3)'}}>만료 {EXPIRY_WINDOW_DAYS}일 이내 · 횟수 남음</span></div>
+        {isOwner && (
+          <div style={{display:'flex',gap:6,flexWrap:'wrap',marginBottom:10}}>
+            <button className={`btn ${riskTrainerFilter==='all'?'btn-g':'btn-outline'}`} style={{padding:'4px 10px',fontSize:11}} onClick={()=>setRiskTrainerFilter('all')}>전체</button>
+            {TRAINERS.map(t=>(
+              <button key={t.name} className={`btn ${riskTrainerFilter===t.name?'btn-g':'btn-outline'}`} style={{padding:'4px 10px',fontSize:11}} onClick={()=>setRiskTrainerFilter(t.name)}>{t.name}</button>
+            ))}
+          </div>
+        )}
         {riskMembers.length===0 ? (
           <div style={{textAlign:'center',padding:'1.2rem',color:'var(--text3)',fontSize:13}}>해당하는 회원이 없어요.</div>
         ) : (
