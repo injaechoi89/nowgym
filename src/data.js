@@ -111,6 +111,18 @@ export const EXERCISES_INIT = Object.entries(EX_CATEGORIES).flatMap(([cat,names]
 // 실수로 지운 운동 종목을 나중에 복구할 수 있도록 남겨두는 삭제 기록입니다.
 export const DELETED_EXERCISES_STORE_KEY = 'nowgym-deleted-exercises'
 export const DELETED_EXERCISES_INIT = []
+// 근무자 간 공지·인수인계 게시글(시간순으로 계속 쌓임)
+export const NOTICES_STORE_KEY = 'nowgym-notices'
+export const NOTICES_INIT = []
+// 운영 매뉴얼(고정 참고 문서). 본문은 비어있는 채로 시작하고, 원장님이 직접 채워 넣습니다.
+export const MANUAL_SECTIONS_STORE_KEY = 'nowgym-manual-sections'
+export const MANUAL_SECTIONS_INIT = [
+  {id:'m1', title:'신규 회원 응대', body:''},
+  {id:'m2', title:'무료 체험 안내', body:''},
+  {id:'m3', title:'결제 방법', body:''},
+  {id:'m4', title:'재등록 절차', body:''},
+  {id:'m5', title:'냉난방기 사용법', body:''},
+]
 export const PT_HOURS = ['09:00','09:30','10:00','10:30','11:00','11:30','12:00','12:30','13:00','13:30','14:00','14:30','15:00','15:30','16:00','16:30','17:00','17:30','18:00','18:30','19:00'];
 export const PRODUCTS_INIT = [
   {id:'h10',type:'half',name:'하프PT 10회',count:10,weeks:5,price:450000},
