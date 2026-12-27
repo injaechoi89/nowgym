@@ -1,5 +1,9 @@
 import { useState } from 'react'
 import { useSyncedState } from '../useSyncedState.js'
+import { setSyncedValue } from '../docStore.js'
+import { readFileAsDataUrl, processImage } from '../photoUtils.js'
+import { noticePhotoKey } from '../noticePhotos.js'
+import NoticePhoto from './NoticePhoto.jsx'
 import { NOTICES_STORE_KEY, NOTICES_INIT, MANUAL_SECTIONS_STORE_KEY, MANUAL_SECTIONS_INIT } from '../data.js'
 
 function Collapsible({ title, defaultOpen=false, children }) {
@@ -25,16 +29,32 @@ export default function NoticeBoard({ role, myTrainer }) {
   const [notices, setNotices] = useSyncedState(NOTICES_STORE_KEY, NOTICES_INIT)
   const [sections, setSections] = useSyncedState(MANUAL_SECTIONS_STORE_KEY, MANUAL_SECTIONS_INIT)
   const [noticeForm, setNoticeForm] = useState(null)
+  const [noticeUploading, setNoticeUploading] = useState(false)
   const [sectionForm, setSectionForm] = useState(null)
+  const [preview, setPreview] = useState(null)
 
   const sorted = notices.slice().sort((a,b) => b.createdAt - a.createdAt)
 
-  const openNewNotice = () => setNoticeForm({content:''})
+  const openNewNotice = () => setNoticeForm({content:'', imageUrl:''})
+  const onNoticeImageChange = async (e) => {
+    const file = e.target.files[0]
+    if (!file) return
+    setNoticeUploading(true)
+    try {
+      const raw = await readFileAsDataUrl(file)
+      const compressed = await processImage(raw, { maxWidth: 900, quality: 0.6 })
+      setNoticeForm(f => ({...f, imageUrl: compressed}))
+    } finally {
+      setNoticeUploading(false)
+    }
+  }
   const saveNotice = () => {
     const content = noticeForm.content.trim()
     if (!content) { alert('내용을 입력해주세요'); return }
-    const n = {id:'nt'+Date.now(), author:myIdentity, content, createdAt:Date.now()}
+    const id = 'nt'+Date.now()
+    const n = {id, author:myIdentity, content, createdAt:Date.now(), hasPhoto: !!noticeForm.imageUrl}
     setNotices(list => [n, ...list])
+    if (noticeForm.imageUrl) setSyncedValue(noticePhotoKey(id), '', noticeForm.imageUrl)
     setNoticeForm(null)
     fetch('/api/notify', {
       method: 'POST',
@@ -46,6 +66,7 @@ export default function NoticeBoard({ role, myTrainer }) {
     if (!(isOwner || n.author===myIdentity)) return
     if (!window.confirm('이 공지를 삭제할까요?')) return
     setNotices(list => list.filter(x => x.id !== n.id))
+    if (n.hasPhoto) setSyncedValue(noticePhotoKey(n.id), '', '')
   }
 
   const openNewSection = () => setSectionForm({id:null, title:'', body:''})
@@ -60,6 +81,15 @@ export default function NoticeBoard({ role, myTrainer }) {
   const deleteSection = (id) => {
     if (!window.confirm('이 매뉴얼 항목을 삭제할까요?')) return
     setSections(list => list.filter(x => x.id !== id))
+  }
+  const moveSection = (index, dir) => {
+    setSections(list => {
+      const next = list.slice()
+      const target = index + dir
+      if (target < 0 || target >= next.length) return list
+      ;[next[index], next[target]] = [next[target], next[index]]
+      return next
+    })
   }
 
   return (
@@ -85,7 +115,8 @@ export default function NoticeBoard({ role, myTrainer }) {
                   <button className="btn btn-danger" style={{padding:'3px 8px',fontSize:11}} onClick={()=>deleteNotice(n)}>삭제</button>
                 )}
               </div>
-              <p style={{fontSize:13,color:'var(--text)',lineHeight:1.6,whiteSpace:'pre-wrap',margin:0}}>{n.content}</p>
+              <p style={{fontSize:13,color:'var(--text)',lineHeight:1.6,whiteSpace:'pre-wrap',margin:n.hasPhoto?'0 0 10px':0}}>{n.content}</p>
+              {n.hasPhoto && <NoticePhoto noticeId={n.id} style={{maxWidth:'100%',maxHeight:240,borderRadius:'var(--radius)',display:'block',cursor:'pointer'}} onClick={setPreview}/>}
             </div>
           ))}
         </div>
@@ -99,13 +130,15 @@ export default function NoticeBoard({ role, myTrainer }) {
             </div>
           )}
           {sections.length===0 && <div className="empty-state">등록된 매뉴얼 항목이 없어요.</div>}
-          {sections.map(s => (
+          {sections.map((s,i) => (
             <Collapsible key={s.id} title={s.title}>
               {s.body
                 ? <p style={{fontSize:13,color:'var(--text2)',lineHeight:1.7,whiteSpace:'pre-wrap',margin:'0 0 12px'}}>{s.body}</p>
                 : <p style={{fontSize:13,color:'var(--text3)',margin:'0 0 12px'}}>아직 내용이 없어요.</p>}
               {isOwner && (
                 <div style={{display:'flex',gap:6}}>
+                  <button disabled={i===0} style={{background:'transparent',border:'1px solid var(--border)',borderRadius:8,width:32,color:i===0?'var(--border)':'var(--text2)',cursor:i===0?'default':'pointer'}} onClick={()=>moveSection(i,-1)}>▲</button>
+                  <button disabled={i===sections.length-1} style={{background:'transparent',border:'1px solid var(--border)',borderRadius:8,width:32,color:i===sections.length-1?'var(--border)':'var(--text2)',cursor:i===sections.length-1?'default':'pointer'}} onClick={()=>moveSection(i,1)}>▼</button>
                   <button className="btn btn-outline" style={{flex:1,padding:8,fontSize:12}} onClick={()=>openEditSection(s)}>수정</button>
                   <button className="btn btn-danger" style={{flex:1,padding:8,fontSize:12}} onClick={()=>deleteSection(s.id)}>삭제</button>
                 </div>
@@ -119,8 +152,19 @@ export default function NoticeBoard({ role, myTrainer }) {
         <div className="modal-backdrop" onClick={e=>e.target===e.currentTarget&&setNoticeForm(null)}>
           <div className="modal">
             <div className="modal-title">공지·인수인계 작성</div>
-            <div style={{marginBottom:14}}>
+            <div style={{marginBottom:10}}>
               <textarea value={noticeForm.content} onChange={e=>setNoticeForm(f=>({...f,content:e.target.value}))} rows={6} placeholder="전달할 내용을 적어주세요" style={{width:'100%',boxSizing:'border-box'}} autoFocus/>
+            </div>
+            <div style={{marginBottom:14}}>
+              <label style={{fontSize:12,color:'var(--text3)',display:'block',marginBottom:4}}>사진 (선택)</label>
+              {noticeForm.imageUrl && (
+                <div style={{marginBottom:6}}>
+                  <img src={noticeForm.imageUrl} alt="" style={{width:'100%',maxHeight:200,objectFit:'cover',borderRadius:'var(--radius)',marginBottom:6}}/>
+                  <button type="button" className="btn btn-danger" style={{padding:'5px 10px',fontSize:12}} onClick={()=>setNoticeForm(f=>({...f,imageUrl:''}))}>사진 삭제</button>
+                </div>
+              )}
+              <input type="file" accept="image/*" onChange={onNoticeImageChange}/>
+              {noticeUploading && <span style={{fontSize:12,color:'var(--text3)'}}> 업로드 중…</span>}
             </div>
             <div className="modal-btns">
               <button className="btn btn-outline" onClick={()=>setNoticeForm(null)}>취소</button>
@@ -147,6 +191,12 @@ export default function NoticeBoard({ role, myTrainer }) {
               <button className="btn btn-g" onClick={saveSection}>저장</button>
             </div>
           </div>
+        </div>
+      )}
+
+      {preview && (
+        <div className="modal-backdrop" onClick={()=>setPreview(null)}>
+          <img src={preview} alt="공지 사진 미리보기" style={{maxWidth:'90vw',maxHeight:'90vh',borderRadius:8}}/>
         </div>
       )}
     </div>
