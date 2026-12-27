@@ -349,9 +349,11 @@ export default function PT({role, myTrainer, onOpenDiary}) {
     }
   }
 
-  const resetAllSchedules = () => {
-    if (!window.confirm('모든 트레이너의 PT 시간표 예약을 전부 삭제할까요? 되돌릴 수 없어요.')) return
-    setPtData({})
+  const weekRangeLabel = `${mon.getMonth()+1}월 ${mon.getDate()}일 – ${sun.getMonth()+1}월 ${sun.getDate()}일`
+  const resetWeekSchedule = () => {
+    if (!window.confirm(`${effectiveTrainer} 트레이너의 ${weekRangeLabel} 주 PT 시간표를 전부 삭제할까요? 되돌릴 수 없어요.`)) return
+    const weekKeys = new Set(Array.from({length:7},(_,i)=>{const d=new Date(mon); d.setDate(d.getDate()+i); return toKey(d)}))
+    setPtData(pd => ({...pd, [effectiveTrainer]: (pd[effectiveTrainer]||[]).filter(p => !weekKeys.has(p.dateKey))}))
   }
 
   const hourRows = PT_HOURS.filter(h=>h.endsWith(':00'))
@@ -379,7 +381,7 @@ export default function PT({role, myTrainer, onOpenDiary}) {
           {TRAINERS.map(t=>(
             <button key={t.name} className={`btn ${effectiveTrainer===t.name?'btn-g':'btn-outline'}`} onClick={()=>setTrainer(t.name)}>{t.name}</button>
           ))}
-          <button className="btn btn-danger" style={{marginLeft:'auto'}} onClick={resetAllSchedules}>전체 일정 삭제</button>
+          <button className="btn btn-danger" style={{marginLeft:'auto'}} onClick={resetWeekSchedule}>{effectiveTrainer} {offset===0?'이번 주':weekRangeLabel+' 주'} 일정 삭제</button>
         </div>
       )}
       <div className="metric-grid" style={{gridTemplateColumns:'repeat(4,1fr)',marginBottom:16}}>
