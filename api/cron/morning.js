@@ -30,7 +30,8 @@ export default async function handler(req, res) {
     const ptData = await readStore('nowgym-pt-schedule', {})
     let ptSent = 0
     for (const name of TRAINER_NAMES) {
-      const pts = (ptData[name] || []).filter(p => p.dateKey === todayKey).sort((a, b) => (a.hour < b.hour ? -1 : 1))
+      // 개인 일정(type:'personal', 이동·샤워·식사 등)은 PT가 아니므로 제외합니다.
+      const pts = (ptData[name] || []).filter(p => p.dateKey === todayKey && p.type !== 'personal').sort((a, b) => (a.hour < b.hour ? -1 : 1))
       if (!pts.length) continue
       const lines = pts.map(p => `${p.hour} ${p.m}`).join(', ')
       await sendPush(name, { title: `오늘 PT ${pts.length}건`, body: lines, page: 'pt' })
