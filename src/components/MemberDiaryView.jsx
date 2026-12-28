@@ -42,7 +42,9 @@ export default function MemberDiaryView({ token }) {
     .filter(l => l.ptSession && (!currentContract || l.ptSession.contractId===currentContract.id))
     .slice().sort((a,b)=>a.ptSession.n-b.ptSession.n)
   const totalCount = currentContract ? (currentContract.count ?? currentContract.product.count) : (member.count ?? member.product.count)
-  const completedCount = confirmedLogs.reduce((max,l)=>Math.max(max,l.ptSession.n), 0)
+  // startOffset: 다른 곳에서 이미 진행한 횟수가 있으면(등록 때 "PT 남은 횟수"를 줄여 입력),
+  // 운동일지를 한 번도 안 썼어도 그만큼은 이미 완료된 것으로 봅니다.
+  const completedCount = confirmedLogs.reduce((max,l)=>Math.max(max,l.ptSession.n), currentContract?.startOffset||0)
   const remainCount = Math.max(0, totalCount-completedCount)
   const expireDate = currentContract?.expire ?? member.expire
 
