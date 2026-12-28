@@ -32,18 +32,18 @@ export default function PTContract({role, myTrainer, contractJump, onContractJum
   const openNew=()=>{
     const start=toDateInput(TODAY)
     const prod=products.find(p=>p.id==='f10')||products[3]||products[0]
-    setForm({name:'',phone:'',birth:'',gender:'남',trainer:isOwner?'인재':myTrainer,goal:'',regType:'신규',payMethod:'카드',start,actual:'',staff:isOwner?'인재':myTrainer,productId:prod.id,...defaultsFor(start,prod),remaining:prod.count})
+    setForm({name:'',phone:'',birth:'',gender:'남',trainer:isOwner?'인재':myTrainer,goal:'',regType:'신규',source:'센터배정',payMethod:'카드',start,actual:'',staff:isOwner?'인재':myTrainer,productId:prod.id,...defaultsFor(start,prod),remaining:prod.count})
     setCur(null);setRenewMode(false);setEditContractId(null);setView('form')
   }
   const openRenew=m=>{
     const start=toDateInput(TODAY)
-    setForm({name:m.name,phone:m.phone,birth:m.birth,gender:m.gender,trainer:m.trainer,goal:m.goal||'',regType:'재등록',payMethod:m.payMethod,start,actual:'',staff:m.staff,productId:m.product.id,...defaultsFor(start,m.product),remaining:m.product.count})
+    setForm({name:m.name,phone:m.phone,birth:m.birth,gender:m.gender,trainer:m.trainer,goal:m.goal||'',regType:'재등록',source:'',payMethod:m.payMethod,start,actual:'',staff:m.staff,productId:m.product.id,...defaultsFor(start,m.product),remaining:m.product.count})
     setCur(m);setRenewMode(true);setEditContractId(null);setView('form')
   }
   const openEditContract=(m,c)=>{
     const start=toDateInput(c.start)
     const cTotal=c.count??c.product.count
-    setForm({name:m.name,phone:m.phone,birth:m.birth,gender:m.gender,trainer:m.trainer,goal:m.goal||'',regType:c.regType,payMethod:c.payMethod,start,actual:c.actual,staff:c.staff,productId:c.product.id,
+    setForm({name:m.name,phone:m.phone,birth:m.birth,gender:m.gender,trainer:m.trainer,goal:m.goal||'',regType:c.regType,source:c.source||'센터배정',payMethod:c.payMethod,start,actual:c.actual,staff:c.staff,productId:c.product.id,
       expire:c.expire?toDateInput(c.expire):toDateInput(addWeeks(c.start,c.product.weeks)),
       count:cTotal,remaining:Math.max(0,cTotal-(c.startOffset||0))})
     setCur(m);setRenewMode(false);setEditContractId(c.id);setView('form')
@@ -62,7 +62,7 @@ export default function PTContract({role, myTrainer, contractJump, onContractJum
     const start=toDateInput(TODAY)
     const prod=products.find(p=>p.id==='f10')||products[3]||products[0]
     const trainer=contractPrefill.trainer||(isOwner?'인재':myTrainer)
-    setForm({name:contractPrefill.name||'',phone:contractPrefill.phone||'',birth:'',gender:'남',trainer,goal:contractPrefill.goal||'',regType:'신규',payMethod:'카드',start,actual:'',staff:trainer,productId:prod.id,...defaultsFor(start,prod),remaining:prod.count})
+    setForm({name:contractPrefill.name||'',phone:contractPrefill.phone||'',birth:'',gender:'남',trainer,goal:contractPrefill.goal||'',regType:'신규',source:'센터배정',payMethod:'카드',start,actual:'',staff:trainer,productId:prod.id,...defaultsFor(start,prod),remaining:prod.count})
     setCur(null);setRenewMode(false);setEditContractId(null);setView('form')
     onContractPrefillHandled&&onContractPrefillHandled()
   }, [contractPrefill])
@@ -75,13 +75,14 @@ export default function PTContract({role, myTrainer, contractJump, onContractJum
     const countVal=parseInt(form.count)||selProd.count
     const remainingVal=form.remaining===''||form.remaining==null?countVal:parseInt(form.remaining)
     const offsetVal=Math.max(0,countVal-remainingVal)
+    const sourceVal=form.regType==='신규'?(form.source||'센터배정'):null
     if(cur&&renewMode){
       // 재등록 시점에 이 회원의 스케줄에 이미 잡혀있는 모든 예약(시작일/종료일과 무관하게)은
       // 전부 "이전 계약"으로 확정 처리합니다. 선생님들이 재등록할 때 시작일을 정확히 챙기지
       // 않는 경우가 많은데, 실제 수업은 순차적으로 진행되므로 이전 회차가 전부 끝난 뒤에만
       // 새 회차가 시작되도록 하기 위함입니다 — 이후 새로 잡는 예약부터 새 계약으로 집계됩니다.
       const prevContractId = (cur.contracts && cur.contracts.length) ? cur.contracts[cur.contracts.length-1].id : null
-      const newContract={id:'c'+Date.now(),product:selProd,regType:form.regType,payMethod:form.payMethod,start:sd,actual,staff:form.staff,expire:expireDate,count:countVal,startOffset:offsetVal}
+      const newContract={id:'c'+Date.now(),product:selProd,regType:form.regType,source:sourceVal,payMethod:form.payMethod,start:sd,actual,staff:form.staff,expire:expireDate,count:countVal,startOffset:offsetVal}
       const nm={...cur,name:form.name||cur.name,phone:form.phone||cur.phone,birth:form.birth,gender:form.gender,trainer:form.trainer,goal:form.goal,product:selProd,regType:form.regType,payMethod:form.payMethod,start:sd,actual,staff:form.staff,expire:expireDate,count:countVal,contracts:[...(cur.contracts||[]),newContract]}
       setMembers(ms=>ms.map(m=>m.id===cur.id?nm:m))
       if(prevContractId){
@@ -98,13 +99,13 @@ export default function PTContract({role, myTrainer, contractJump, onContractJum
     if(cur&&editContractId){
       const curContracts=contractsOf(cur)
       const isLatest=curContracts[curContracts.length-1].id===editContractId
-      const contracts=curContracts.map(c=>c.id===editContractId?{...c,product:selProd,regType:form.regType,payMethod:form.payMethod,start:sd,actual,staff:form.staff,expire:expireDate,count:countVal,startOffset:offsetVal}:c)
+      const contracts=curContracts.map(c=>c.id===editContractId?{...c,product:selProd,regType:form.regType,source:sourceVal,payMethod:form.payMethod,start:sd,actual,staff:form.staff,expire:expireDate,count:countVal,startOffset:offsetVal}:c)
       const nm={...cur,name:form.name||cur.name,phone:form.phone||cur.phone,birth:form.birth,gender:form.gender,trainer:form.trainer,goal:form.goal,contracts,...(isLatest?{product:selProd,regType:form.regType,payMethod:form.payMethod,start:sd,actual,staff:form.staff,expire:expireDate,count:countVal}:{})}
       setMembers(ms=>ms.map(m=>m.id===cur.id?nm:m))
       setEditContractId(null); setView('preview'); setCur(nm)
       return
     }
-    const newContract={id:'c'+Date.now(),product:selProd,regType:form.regType,payMethod:form.payMethod,start:sd,actual,staff:form.staff,expire:expireDate,count:countVal,startOffset:offsetVal}
+    const newContract={id:'c'+Date.now(),product:selProd,regType:form.regType,source:sourceVal,payMethod:form.payMethod,start:sd,actual,staff:form.staff,expire:expireDate,count:countVal,startOffset:offsetVal}
     const nm={id:Date.now(),name:form.name||'홍길동',phone:form.phone||'010-0000-0000',birth:form.birth,gender:form.gender,trainer:form.trainer,goal:form.goal,product:selProd,regType:form.regType,payMethod:form.payMethod,start:sd,actual,staff:form.staff,expire:expireDate,count:countVal,contracts:[newContract],token:genToken()}
     setMembers(ms=>[...ms,nm])
     notifyNewMember(nm.name,nm.trainer,form.regType)
@@ -221,6 +222,9 @@ export default function PTContract({role, myTrainer, contractJump, onContractJum
             <div className="card" style={{marginBottom:12}}>
               <div style={{fontWeight:500,marginBottom:12}}>결제 정보</div>
               <div className="rrow"><span className="rl">등록 구분</span><select value={form.regType} onChange={e=>setForm(f=>({...f,regType:e.target.value}))} style={{border:'none',background:'transparent',fontSize:13}}><option value="신규">신규</option><option value="재등록">재등록</option></select></div>
+              {form.regType==='신규' && (
+                <div className="rrow"><span className="rl">유입 경로</span><select value={form.source||'센터배정'} onChange={e=>setForm(f=>({...f,source:e.target.value}))} style={{border:'none',background:'transparent',fontSize:13}}><option value="센터배정">센터 배정</option><option value="소개">소개</option></select></div>
+              )}
               <div className="rrow"><span className="rl">결제 방법</span><select value={form.payMethod} onChange={e=>setForm(f=>({...f,payMethod:e.target.value}))} style={{border:'none',background:'transparent',fontSize:13}}><option>카드</option><option>계좌이체</option><option>현금</option><option>키오스크</option></select></div>
               <div className="rrow"><span className="rl">시작일</span><input type="date" value={form.start} onChange={e=>{const start=e.target.value;setForm(f=>({...f,start,...defaultsFor(start,selProd)}))}} style={{border:'none',background:'transparent',fontSize:13}}/></div>
               <div className="rrow"><span className="rl">실결제액</span><input type="number" value={form.actual} onChange={e=>setForm(f=>({...f,actual:e.target.value}))} placeholder={selProd.price} style={{border:'none',background:'transparent',textAlign:'right',fontSize:13,outline:'none'}}/></div>
@@ -286,6 +290,7 @@ export default function PTContract({role, myTrainer, contractJump, onContractJum
                       <div className="rrow"><span className="rl">시작일</span><span className="rv">{fmtDate(c.start)}</span></div>
                       <div className="rrow"><span className="rl">만료일</span><span className="rv">{fmtDate(expire)}</span></div>
                       <div className="rrow"><span className="rl">등록 구분</span><span className="rv">{c.regType}</span></div>
+                      {c.regType==='신규' && c.source && <div className="rrow"><span className="rl">유입 경로</span><span className="rv">{c.source==='소개'?'소개':'센터 배정'}</span></div>}
                       <div className="rrow"><span className="rl">결제 방법</span><span className="rv">{c.payMethod}</span></div>
                       <div className="rrow"><span className="rl">정가</span><span className="rv">{fmt(c.product.price)}</span></div>
                       {c.product.price-c.actual>0&&<div className="rrow"><span className="rl">할인</span><span className="rv">-{fmt(c.product.price-c.actual)}</span></div>}
