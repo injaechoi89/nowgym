@@ -169,7 +169,7 @@ export default function PTDiary({role, myTrainer, diaryJump, onDiaryJumpHandled}
   const maxConfirmedPtN = memberLogs.reduce((max,l)=>{
     if (l.ptSession && (!currentContract || l.ptSession.contractId===currentContract.id)) return Math.max(max, l.ptSession.n)
     return max
-  }, 0)
+  }, currentContract?.startOffset||0)
   const fd=new Date(year,month,1).getDay(); const dim=new Date(year,month+1,0).getDate()
   const changeMonth=d=>{let m=month+d,y=year;if(m>11){m=0;y++}if(m<0){m=11;y--}setMonth(m);setYear(y)}
   const togglePart=p=>setWParts(ps=>ps.includes(p)?ps.filter(x=>x!==p):[...ps,p])

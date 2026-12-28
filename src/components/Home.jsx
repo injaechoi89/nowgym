@@ -18,7 +18,9 @@ function memberRiskInfo(mem, logsForTrainer) {
   if (!expireRaw) return null
   const total = currentContract ? (currentContract.count ?? currentContract.product.count) : (mem.count ?? mem.product.count)
   const confirmed = logsForTrainer.filter(l => l.memberName===mem.name && l.ptSession && (!currentContract || l.ptSession.contractId===currentContract.id))
-  const completed = confirmed.reduce((max,l)=>Math.max(max,l.ptSession.n), 0)
+  // startOffset: 다른 곳에서 이미 진행한 횟수가 있으면(등록 때 "PT 남은 횟수"를 줄여 입력),
+  // 운동일지를 한 번도 안 썼어도 그만큼은 이미 완료된 것으로 봅니다.
+  const completed = confirmed.reduce((max,l)=>Math.max(max,l.ptSession.n), currentContract?.startOffset||0)
   const remaining = Math.max(0, total-completed)
   const expire = expireRaw instanceof Date ? expireRaw : new Date(expireRaw)
   const todayMid = new Date(TODAY.getFullYear(), TODAY.getMonth(), TODAY.getDate())

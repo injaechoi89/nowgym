@@ -23,7 +23,8 @@ export function contractIdForType(mem, type, pts, extraPts = []) {
   if (!contractsOfType.length) return currentContractIdOf(mem)
   for (const c of contractsOfType) {
     const usedCount = pts.concat(extraPts).filter(p => p.m === mem.name && p.contractId === c.id).length
-    if (usedCount < (c.count ?? c.product.count)) return c.id
+    const remaining = (c.count ?? c.product.count) - (c.startOffset || 0)
+    if (usedCount < remaining) return c.id
   }
   return contractsOfType[contractsOfType.length-1].id
 }
@@ -50,5 +51,8 @@ export function computeSessionNumber(mem, dateKey, hour, pts, extraPts = [], tar
     return da - db || a.hour.localeCompare(b.hour)
   })
   const pos = slots.findIndex(s => s.dateKey === dateKey && s.hour === hour) + 1
-  return {n: pos, total, contractId, targetContract}
+  // startOffset: 다른 곳에서 이미 진행한 횟수(등록 화면에서 "PT 남은 횟수"를 총 횟수보다
+  // 적게 입력하면 설정됨)가 있으면, 앱에서 세는 순번에 그만큼 더해서 이어서 표시합니다.
+  const offset = targetContract?.startOffset || 0
+  return {n: pos + offset, total, contractId, targetContract}
 }
