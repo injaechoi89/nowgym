@@ -184,12 +184,19 @@ export default function PTDiary({role, myTrainer, diaryJump, onDiaryJumpHandled}
     if(ex.category)setWParts(ps=>ps.includes(ex.category)?ps:[...ps,ex.category])
   }
   const prevRecordFor=exName=>{
+    // 무게·횟수는 항상 "가장 최근에 한 기록"을 쓰지만, 메모는 그 기록에 메모가 비어있을 수
+    // 있어서 더 거슬러 올라가 "가장 최근에 메모가 남겨진 기록"을 따로 찾아 같이 보여줍니다.
     const sorted=memberLogs.filter(l=>!(selLog&&l.id===selLog.id)).slice().sort((a,b)=>b.date-a.date)
+    let latest=null, latestMemo=null
     for(const l of sorted){
       const found=l.exs.find(e=>e.name===exName)
-      if(found)return {date:l.date,sets:found.sets,memo:found.memo||''}
+      if(!found)continue
+      if(!latest)latest={date:l.date,sets:found.sets}
+      if(!latestMemo && found.memo && found.memo.trim())latestMemo=found.memo
+      if(latest && latestMemo)break
     }
-    return null
+    if(!latest)return null
+    return {date:latest.date,sets:latest.sets,memo:latestMemo||''}
   }
   const loadPrev=(bi,sets,memo)=>setWExs(es=>es.map((e,i)=>i===bi?{...e,sets:sets.map(s=>({...s})),memo:memo||e.memo}:e))
   const addSet=i=>setWExs(es=>es.map((e,ei)=>{
