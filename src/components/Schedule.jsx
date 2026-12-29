@@ -108,7 +108,7 @@ export default function Schedule({role, myTrainer}) {
               {TRAINERS.map(t=><div key={t.name} style={{display:'flex',alignItems:'center',gap:4,fontSize:11,color:'var(--text3)'}}><div style={{width:8,height:8,borderRadius:'50%',background:TRAINER_DOT_COLOR[t.name]}}></div>{t.name}</div>)}
             </div>
             <div className="card" style={{marginBottom:12}}>
-              <div style={{fontSize:11,color:'var(--text3)',marginBottom:4}}>{year}년 휴가 ({year}년 1월에 {quota}일 새로 생김)</div>
+              <div style={{fontSize:11,color:'var(--text3)',marginBottom:4}}>{year}년 휴가</div>
               <div style={{display:'flex',justifyContent:'space-between',alignItems:'flex-end',marginBottom:8}}>
                 <div style={{display:'flex',alignItems:'baseline',gap:4}}><span style={{fontSize:32,fontWeight:500}}>{used}</span><span style={{fontSize:13,color:'var(--text3)'}}>/ {quota}일 사용</span></div>
                 <span className="badge badge-g">{remain}일 남음</span>
