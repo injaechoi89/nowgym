@@ -160,7 +160,7 @@ export default function Settings({ role, myTrainer }) {
   const canEditTrainer = name => isOwner || name === myTrainer
   const openEditTrainer = (name) => {
     const p = trainerProfiles[name] || {}
-    setTpForm({trainer:name, intro:p.intro||'', tagsText:(p.tags||[]).join(', '), career:p.career||'', style:p.style||'', phone:p.phone||'', blogUrl:p.blogUrl||'', instaUrl:p.instaUrl||'', photo:getSyncedValue(trainerPhotoKey(name), '')})
+    setTpForm({trainer:name, intro:p.intro||'', tagsText:(p.tags||[]).join(', '), career:p.career||'', style:p.style||'', phone:p.phone||'', blogUrl:p.blogUrl||'', instaUrl:p.instaUrl||'', kakaoUrl:p.kakaoUrl||'', photo:getSyncedValue(trainerPhotoKey(name), '')})
   }
   const onTpImageChange = async (e) => {
     const file = e.target.files[0]
@@ -176,7 +176,7 @@ export default function Settings({ role, myTrainer }) {
   }
   const saveTrainerProfile = () => {
     const tags = tpForm.tagsText.split(',').map(s=>s.trim()).filter(Boolean)
-    setTrainerProfiles(p => ({...p, [tpForm.trainer]: {intro:tpForm.intro, tags, career:tpForm.career, style:tpForm.style, phone:tpForm.phone, blogUrl:tpForm.blogUrl, instaUrl:tpForm.instaUrl}}))
+    setTrainerProfiles(p => ({...p, [tpForm.trainer]: {intro:tpForm.intro, tags, career:tpForm.career, style:tpForm.style, phone:tpForm.phone, blogUrl:tpForm.blogUrl, instaUrl:tpForm.instaUrl, kakaoUrl:tpForm.kakaoUrl}}))
     setSyncedValue(trainerPhotoKey(tpForm.trainer), '', tpForm.photo||'')
     setTpForm(null)
   }
@@ -314,6 +314,10 @@ export default function Settings({ role, myTrainer }) {
             <div style={{marginBottom:10}}>
               <label style={{fontSize:12,color:'var(--text3)',display:'block',marginBottom:4}}>상담 문의 연락처</label>
               <input type="text" value={tpForm.phone} onChange={e=>setTpForm(f=>({...f,phone:e.target.value}))} placeholder="010-0000-0000" style={{width:'100%'}}/>
+            </div>
+            <div style={{marginBottom:10}}>
+              <label style={{fontSize:12,color:'var(--text3)',display:'block',marginBottom:4}}>카카오톡 오픈채팅 링크</label>
+              <input type="text" value={tpForm.kakaoUrl} onChange={e=>setTpForm(f=>({...f,kakaoUrl:e.target.value}))} placeholder="https://open.kakao.com/o/..." style={{width:'100%'}}/>
             </div>
             <div style={{marginBottom:10}}>
               <label style={{fontSize:12,color:'var(--text3)',display:'block',marginBottom:4}}>블로그 링크</label>
