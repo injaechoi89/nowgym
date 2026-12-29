@@ -110,7 +110,7 @@ export default function MemberDiaryView({ token }) {
           <div key={l.id} className="card" style={{marginBottom:12}}>
             <div style={{display:'flex',justifyContent:'space-between',alignItems:'center',marginBottom:8,flexWrap:'wrap',gap:6}}>
               <span style={{fontSize:14,fontWeight:600}}>{fmtDate(l.date)} ({WD[l.date.getDay()]})</span>
-              <span className="badge badge-g">{l.cnt}번째 · {l.int}</span>
+              <span className="badge badge-g">컨디션 · {l.int}</span>
             </div>
             <div style={{display:'flex',gap:6,flexWrap:'wrap',marginBottom:10}}>
               {l.parts.map(p => <span key={p} style={{fontSize:11,padding:'2px 8px',borderRadius:10,background:'var(--surface1)',color:'var(--text3)'}}>{p}</span>)}
