@@ -170,6 +170,14 @@ export default function PTDiary({role, myTrainer, diaryJump, onDiaryJumpHandled}
     if (l.ptSession && (!currentContract || l.ptSession.contractId===currentContract.id)) return Math.max(max, l.ptSession.n)
     return max
   }, currentContract?.startOffset||0)
+  // 새 운동일지 작성 폼을 열어둔 채로 다른 곳에서 회원이 재등록돼 계약이 바뀌면, 폼에 떠
+  // 있던 "회차" 기본값이 예전 계약 기준 그대로 멈춰있다가 새 계약에 잘못 저장될 수 있어서,
+  // 계약이 바뀌면 작성 중(아직 저장 안 한 새 항목)인 회차를 다시 계산해 맞춰줍니다.
+  useEffect(()=>{
+    if (view!=='write' || selLog) return
+    setWPtN(ptTotalForMember ? Math.min(maxConfirmedPtN+1, ptTotalForMember) : maxConfirmedPtN+1)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [currentContract?.id])
   const fd=new Date(year,month,1).getDay(); const dim=new Date(year,month+1,0).getDate()
   const changeMonth=d=>{let m=month+d,y=year;if(m>11){m=0;y++}if(m<0){m=11;y--}setMonth(m);setYear(y)}
   const togglePart=p=>setWParts(ps=>ps.includes(p)?ps.filter(x=>x!==p):[...ps,p])
