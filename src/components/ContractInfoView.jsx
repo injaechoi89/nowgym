@@ -24,6 +24,7 @@ export default function ContractInfoView({ token, contractId }) {
     : [{id:'legacy-'+member.id, product:member.product, regType:member.regType, payMethod:member.payMethod, start:member.start, actual:member.actual, staff:member.staff, expire:member.expire, count:member.count}]
   const c = (contractId && contracts.find(x => x.id === contractId)) || contracts[contracts.length-1]
   const expire = c.expire ? new Date(c.expire) : addWeeks(c.start, c.product.weeks)
+  const otherContracts = contracts.filter(x => x.id !== c.id).slice().reverse()
 
   return (
     <div style={{minHeight:'100vh',background:'var(--bg)'}}>
@@ -52,6 +53,22 @@ export default function ContractInfoView({ token, contractId }) {
             </div>
           </div>
         </div>
+        {otherContracts.length > 0 && (
+          <div style={{marginTop:14}}>
+            <div style={{fontSize:12,color:'var(--text3)',marginBottom:8,paddingLeft:2}}>이전 계약 이력</div>
+            {otherContracts.map(oc => {
+              const ocExpire = oc.expire ? new Date(oc.expire) : addWeeks(oc.start, oc.product.weeks)
+              return (
+                <div key={oc.id} className="card" style={{marginBottom:8,opacity:.85}}>
+                  <div className="rrow"><span className="rl">상품</span><span className="rv">{oc.product.name}</span></div>
+                  <div className="rrow"><span className="rl">기간</span><span className="rv">{fmtDate(oc.start)} ~ {fmtDate(ocExpire)}</span></div>
+                  <div className="rrow"><span className="rl">등록 구분</span><span className="rv">{oc.regType}</span></div>
+                  <div className="rrow"><span className="rl">결제액</span><span className="rv">{fmt(oc.actual)}</span></div>
+                </div>
+              )
+            })}
+          </div>
+        )}
       </div>
     </div>
   )
