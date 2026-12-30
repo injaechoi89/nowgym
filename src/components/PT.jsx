@@ -565,12 +565,11 @@ export default function PT({role, myTrainer, onOpenDiary}) {
                 <div style={{marginBottom:12}}>
                   <label style={{fontSize:12,color:'var(--text3)',display:'block',marginBottom:4}}>시간</label>
                   <select value={form.slots} onChange={e=>setForm(f=>({...f,slots:+e.target.value}))} style={{width:'100%'}}>
-                    <option value={1}>30분</option>
-                    <option value={2}>1시간</option>
-                    <option value={3}>1시간 30분</option>
-                    <option value={4}>2시간</option>
-                    <option value={5}>2시간 30분</option>
-                    <option value={6}>3시간</option>
+                    {Array.from({length:16},(_,i)=>i+1).map(n=>{
+                      const h=Math.floor(n/2), m=(n%2)*30
+                      const label=(h>0?`${h}시간`:'')+(m>0?` ${m}분`:'')
+                      return <option key={n} value={n}>{label.trim()}</option>
+                    })}
                   </select>
                 </div>
                 <div style={{marginBottom:12}}>
