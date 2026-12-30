@@ -84,6 +84,21 @@ export function setSyncedValue(key, initialValue, next) {
   getStore(key, initialValue).set(next)
 }
 
+// setSyncedValue는 저장이 실제로 서버에 반영됐는지 확인하지 않고(네트워크 실패를 조용히
+// 무시함) 로컬에서만 성공한 것처럼 보일 수 있습니다. 회원이 직접 쓰는 공개 제출 화면처럼
+// "제출 완료"를 보여주기 전에 실제 저장 성공을 확인해야 하는 곳에서는 이 함수를 대신 쓰세요.
+// 저장이 안 되면 예외를 던지므로, 호출 쪽에서 실패를 감지해 회원에게 재시도를 안내할 수 있습니다.
+export async function setSyncedValueConfirmed(key, initialValue, updater) {
+  const store = getStore(key, initialValue)
+  if (!store.isReady()) await waitForSynced(key, initialValue)
+  const prev = store.get()
+  const next = typeof updater === 'function' ? updater(prev) : updater
+  store.set(next)
+  const json = serialize(next)
+  await setDoc(doc(db, 'app_state', key), { json, updatedAt: Date.now() })
+  return next
+}
+
 export function subscribeSynced(key, initialValue, fn) {
   return getStore(key, initialValue).subscribe(fn)
 }

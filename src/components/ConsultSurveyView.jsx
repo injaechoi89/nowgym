@@ -1,14 +1,17 @@
 import { useState } from 'react'
 import { useSyncedState } from '../useSyncedState.js'
+import { setSyncedValueConfirmed } from '../docStore.js'
 import { CONSULT_STORE_KEY, CONSULT_INIT, CONSULT_SETTINGS_STORE_KEY, CONSULT_SETTINGS_INIT } from '../data.js'
 
 // 상담 예약자가 로그인 없이, 카카오톡으로 받은 본인 전용 링크로 상담 전 설문을 작성하는 공개 화면입니다.
 export default function ConsultSurveyView({ token }) {
-  const [bookings, setBookings] = useSyncedState(CONSULT_STORE_KEY, CONSULT_INIT)
+  const [bookings] = useSyncedState(CONSULT_STORE_KEY, CONSULT_INIT)
   const [settings] = useSyncedState(CONSULT_SETTINGS_STORE_KEY, CONSULT_SETTINGS_INIT)
   const booking = bookings.find(b => b.token === token)
   const [answers, setAnswers] = useState({})
   const [justSubmitted, setJustSubmitted] = useState(false)
+  const [submitting, setSubmitting] = useState(false)
+  const [submitError, setSubmitError] = useState('')
 
   if (!booking) {
     return (
@@ -23,12 +26,22 @@ export default function ConsultSurveyView({ token }) {
 
   // 답변을 질문 id가 아니라 "그때 그 질문 문구 + 값"으로 통째로 저장해둡니다. 나중에 원장님이
   // 질문을 수정·삭제해도 이미 제출된 답변은 당시 그대로 안전하게 남아있게 하기 위함입니다.
-  const submit = () => {
+  const submit = async () => {
     const snapshot = settings.questions
       .map(q => ({label: q.label, value: (answers[q.id]||'').trim()}))
       .filter(a => a.value)
-    setBookings(list => list.map(b => b.id===booking.id ? {...b, answers: snapshot, surveyCompletedAt: Date.now()} : b))
-    setJustSubmitted(true)
+    setSubmitting(true)
+    setSubmitError('')
+    try {
+      await setSyncedValueConfirmed(CONSULT_STORE_KEY, CONSULT_INIT, list =>
+        list.map(b => b.id===booking.id ? {...b, answers: snapshot, surveyCompletedAt: Date.now()} : b)
+      )
+      setJustSubmitted(true)
+    } catch {
+      setSubmitError('네트워크 연결이 불안정해서 제출에 실패했어요. 다시 시도해주세요.')
+    } finally {
+      setSubmitting(false)
+    }
   }
 
   if ((booking.answers && booking.answers.length>0) || justSubmitted) {
@@ -62,7 +75,8 @@ export default function ConsultSurveyView({ token }) {
               <textarea value={answers[q.id]||''} onChange={e=>setAnswers(a=>({...a,[q.id]:e.target.value}))} rows={2} style={{width:'100%',boxSizing:'border-box'}}/>
             </div>
           ))}
-          <button className="btn btn-g" style={{width:'100%',padding:12,fontSize:14,fontWeight:700}} onClick={submit}>제출하기</button>
+          {submitError && <div style={{fontSize:12,color:'var(--red)',marginBottom:10,textAlign:'center'}}>⚠️ {submitError}</div>}
+          <button className="btn btn-g" style={{width:'100%',padding:12,fontSize:14,fontWeight:700}} disabled={submitting} onClick={submit}>{submitting?'제출 중…':'제출하기'}</button>
         </div>
       </div>
     </div>
