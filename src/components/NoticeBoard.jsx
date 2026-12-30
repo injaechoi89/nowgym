@@ -32,6 +32,7 @@ export default function NoticeBoard({ role, myTrainer }) {
   const [noticeUploading, setNoticeUploading] = useState(false)
   const [sectionForm, setSectionForm] = useState(null)
   const [preview, setPreview] = useState(null)
+  const [commentDrafts, setCommentDrafts] = useState({})
 
   const sorted = notices.slice().sort((a,b) => b.createdAt - a.createdAt)
 
@@ -67,6 +68,23 @@ export default function NoticeBoard({ role, myTrainer }) {
     if (!window.confirm('이 공지를 삭제할까요?')) return
     setNotices(list => list.filter(x => x.id !== n.id))
     if (n.hasPhoto) setSyncedValue(noticePhotoKey(n.id), '', '')
+  }
+
+  const addComment = (n) => {
+    const content = (commentDrafts[n.id]||'').trim()
+    if (!content) return
+    const c = {id:'ctm'+Date.now(), author:myIdentity, content, createdAt:Date.now()}
+    setNotices(list => list.map(x => x.id===n.id ? {...x, comments:[...(x.comments||[]), c]} : x))
+    setCommentDrafts(d => ({...d, [n.id]:''}))
+    fetch('/api/notify', {
+      method: 'POST',
+      headers: {'Content-Type':'application/json'},
+      body: JSON.stringify({type:'notice-comment', author:myIdentity, preview: content.slice(0,40)}),
+    }).catch(()=>{})
+  }
+  const deleteComment = (n, c) => {
+    if (!(isOwner || c.author===myIdentity)) return
+    setNotices(list => list.map(x => x.id===n.id ? {...x, comments:(x.comments||[]).filter(y=>y.id!==c.id)} : x))
   }
 
   const openNewSection = () => setSectionForm({id:null, title:'', body:''})
@@ -117,6 +135,32 @@ export default function NoticeBoard({ role, myTrainer }) {
               </div>
               <p style={{fontSize:13,color:'var(--text)',lineHeight:1.6,whiteSpace:'pre-wrap',margin:n.hasPhoto?'0 0 10px':0}}>{n.content}</p>
               {n.hasPhoto && <NoticePhoto noticeId={n.id} style={{maxWidth:'100%',maxHeight:240,borderRadius:'var(--radius)',display:'block',cursor:'pointer'}} onClick={setPreview}/>}
+              {(n.comments||[]).length>0 && (
+                <div style={{marginTop:12,paddingTop:10,borderTop:'0.5px solid var(--border)',display:'flex',flexDirection:'column',gap:8}}>
+                  {n.comments.map(c => (
+                    <div key={c.id} style={{display:'flex',justifyContent:'space-between',alignItems:'flex-start',gap:8}}>
+                      <div style={{fontSize:12,color:'var(--text2)',lineHeight:1.5}}>
+                        <b style={{color:'var(--text)'}}>{c.author==='원장님'?'원장님':`${c.author} 선생님`}</b> <span style={{color:'var(--text3)',fontSize:11}}>· {fmt(c.createdAt)}</span>
+                        <div style={{whiteSpace:'pre-wrap'}}>{c.content}</div>
+                      </div>
+                      {(isOwner || c.author===myIdentity) && (
+                        <button style={{background:'transparent',border:'none',color:'var(--text3)',fontSize:11,cursor:'pointer',flexShrink:0}} onClick={()=>deleteComment(n,c)}>삭제</button>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              )}
+              <div style={{display:'flex',gap:6,marginTop:10}}>
+                <input
+                  type="text"
+                  value={commentDrafts[n.id]||''}
+                  onChange={e=>setCommentDrafts(d=>({...d,[n.id]:e.target.value}))}
+                  onKeyDown={e=>{if(e.key==='Enter')addComment(n)}}
+                  placeholder="댓글 달기"
+                  style={{flex:1,minWidth:0,fontSize:12,padding:'7px 10px'}}
+                />
+                <button className="btn btn-g" style={{padding:'7px 12px',fontSize:12,flexShrink:0}} onClick={()=>addComment(n)}>등록</button>
+              </div>
             </div>
           ))}
         </div>

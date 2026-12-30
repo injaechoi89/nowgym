@@ -23,6 +23,13 @@ export default async function handler(req, res) {
         if (targets.length) await sendPush(targets, { title: '📋 새 공지·인수인계', body: preview ? `${author}: ${preview}` : `${author}님이 새 글을 남겼어요.`, page: 'notice' })
         break
       }
+      case 'notice-comment': {
+        const { author, preview } = p
+        if (!author) return res.status(400).json({ error: 'author required' })
+        const targets = IDENTITIES.filter(id => id !== author)
+        if (targets.length) await sendPush(targets, { title: '💬 공지에 댓글이 달렸어요', body: preview ? `${author}: ${preview}` : `${author}님이 댓글을 남겼어요.`, page: 'notice' })
+        break
+      }
       case 'salary-confirm': {
         const { trainer, monthLabel } = p
         if (!trainer || !monthLabel) return res.status(400).json({ error: 'trainer, monthLabel required' })
