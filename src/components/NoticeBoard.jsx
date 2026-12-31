@@ -39,7 +39,12 @@ export default function NoticeBoard({ role, myTrainer }) {
 
   const sorted = notices.slice().sort((a,b) => b.createdAt - a.createdAt)
 
-  const openNewNotice = () => setNoticeForm({content:'', images:[]})
+  const openNewNotice = () => setNoticeForm({id:null, content:'', images:[], oldPhotoIds:[]})
+  const openEditNotice = (n) => {
+    const oldPhotoIds = n.photoIds||(n.hasPhoto?[n.id]:[])
+    const images = oldPhotoIds.map(pid => getSyncedValue(noticePhotoKey(pid), '')).filter(Boolean)
+    setNoticeForm({id:n.id, content:n.content, images, oldPhotoIds, wasLegacyHasPhoto:!!n.hasPhoto})
+  }
   const onNoticeImageChange = async (e) => {
     const files = Array.from(e.target.files||[])
     if (!files.length) return
@@ -58,17 +63,27 @@ export default function NoticeBoard({ role, myTrainer }) {
   const saveNotice = () => {
     const content = noticeForm.content.trim()
     if (!content) { alert('내용을 입력해주세요'); return }
-    const id = 'nt'+Date.now()
+    const id = noticeForm.id || 'nt'+Date.now()
     const photoIds = noticeForm.images.map((_,i) => `${id}-p${i}`)
-    const n = {id, author:myIdentity, content, createdAt:Date.now(), photoIds}
-    setNotices(list => [n, ...list])
-    photoIds.forEach((pid,i) => setSyncedValue(noticePhotoKey(pid), '', noticeForm.images[i]))
+    const maxLen = Math.max(noticeForm.oldPhotoIds.length, photoIds.length)
+    for (let i=0; i<maxLen; i++) {
+      const key = noticePhotoKey(`${id}-p${i}`)
+      if (i < photoIds.length) setSyncedValue(key, '', noticeForm.images[i])
+      else setSyncedValue(key, '', '')
+    }
+    if (noticeForm.wasLegacyHasPhoto) setSyncedValue(noticePhotoKey(id), '', '')
+    if (noticeForm.id) {
+      setNotices(list => list.map(x => x.id===id ? {...x, content, photoIds, hasPhoto:false} : x))
+    } else {
+      const n = {id, author:myIdentity, content, createdAt:Date.now(), photoIds}
+      setNotices(list => [n, ...list])
+      fetch('/api/notify', {
+        method: 'POST',
+        headers: {'Content-Type':'application/json'},
+        body: JSON.stringify({type:'notice', author:myIdentity, preview: content.slice(0,40)}),
+      }).catch(()=>{})
+    }
     setNoticeForm(null)
-    fetch('/api/notify', {
-      method: 'POST',
-      headers: {'Content-Type':'application/json'},
-      body: JSON.stringify({type:'notice', author:myIdentity, preview: content.slice(0,40)}),
-    }).catch(()=>{})
   }
   const deleteNotice = (n) => {
     if (!(isOwner || n.author===myIdentity)) return
@@ -166,7 +181,10 @@ export default function NoticeBoard({ role, myTrainer }) {
                   <b style={{color:'var(--text2)'}}>{n.author==='원장님'?'원장님':`${n.author} 선생님`}</b> · {fmt(n.createdAt)}
                 </div>
                 {(isOwner || n.author===myIdentity) && (
-                  <button className="btn btn-danger" style={{padding:'3px 8px',fontSize:11}} onClick={()=>deleteNotice(n)}>삭제</button>
+                  <div style={{display:'flex',gap:4,flexShrink:0}}>
+                    <button className="btn btn-outline" style={{padding:'3px 8px',fontSize:11}} onClick={()=>openEditNotice(n)}>수정</button>
+                    <button className="btn btn-danger" style={{padding:'3px 8px',fontSize:11}} onClick={()=>deleteNotice(n)}>삭제</button>
+                  </div>
                 )}
               </div>
               <p style={{fontSize:13,color:'var(--text)',lineHeight:1.6,whiteSpace:'pre-wrap',margin:(n.hasPhoto||n.photoIds?.length)?'0 0 10px':0}}>{n.content}</p>
@@ -245,7 +263,7 @@ export default function NoticeBoard({ role, myTrainer }) {
       {noticeForm && (
         <div className="modal-backdrop" onClick={e=>e.target===e.currentTarget&&setNoticeForm(null)}>
           <div className="modal">
-            <div className="modal-title">공지·인수인계 작성</div>
+            <div className="modal-title">공지·인수인계 {noticeForm.id?'수정':'작성'}</div>
             <div style={{marginBottom:10}}>
               <textarea value={noticeForm.content} onChange={e=>setNoticeForm(f=>({...f,content:e.target.value}))} rows={6} placeholder="전달할 내용을 적어주세요" style={{width:'100%',boxSizing:'border-box'}} autoFocus/>
             </div>
@@ -266,7 +284,7 @@ export default function NoticeBoard({ role, myTrainer }) {
             </div>
             <div className="modal-btns">
               <button className="btn btn-outline" onClick={()=>setNoticeForm(null)}>취소</button>
-              <button className="btn btn-g" onClick={saveNotice}>등록</button>
+              <button className="btn btn-g" onClick={saveNotice}>{noticeForm.id?'수정 완료':'등록'}</button>
             </div>
           </div>
         </div>
