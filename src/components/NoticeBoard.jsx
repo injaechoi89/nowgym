@@ -20,6 +20,7 @@ function Collapsible({ title, defaultOpen=false, children }) {
 }
 
 const fmt = ts => new Date(ts).toLocaleString('ko-KR', {month:'numeric', day:'numeric', hour:'2-digit', minute:'2-digit'})
+const MAX_NOTICE_PHOTOS = 5
 
 // 근무자 간 공지·인수인계(시간순 게시글)와, 원장님이 관리하는 고정 운영 매뉴얼을 보여주는 화면입니다.
 export default function NoticeBoard({ role, myTrainer }) {
@@ -36,26 +37,30 @@ export default function NoticeBoard({ role, myTrainer }) {
 
   const sorted = notices.slice().sort((a,b) => b.createdAt - a.createdAt)
 
-  const openNewNotice = () => setNoticeForm({content:'', imageUrl:''})
+  const openNewNotice = () => setNoticeForm({content:'', images:[]})
   const onNoticeImageChange = async (e) => {
-    const file = e.target.files[0]
-    if (!file) return
+    const files = Array.from(e.target.files||[])
+    if (!files.length) return
     setNoticeUploading(true)
     try {
-      const raw = await readFileAsDataUrl(file)
-      const compressed = await processImage(raw, { maxWidth: 900, quality: 0.6 })
-      setNoticeForm(f => ({...f, imageUrl: compressed}))
+      for (const file of files) {
+        const raw = await readFileAsDataUrl(file)
+        const compressed = await processImage(raw, { maxWidth: 900, quality: 0.6 })
+        setNoticeForm(f => (f.images.length>=MAX_NOTICE_PHOTOS ? f : {...f, images:[...f.images, compressed]}))
+      }
     } finally {
       setNoticeUploading(false)
     }
   }
+  const removeNoticeImage = (i) => setNoticeForm(f => ({...f, images: f.images.filter((_,idx)=>idx!==i)}))
   const saveNotice = () => {
     const content = noticeForm.content.trim()
     if (!content) { alert('내용을 입력해주세요'); return }
     const id = 'nt'+Date.now()
-    const n = {id, author:myIdentity, content, createdAt:Date.now(), hasPhoto: !!noticeForm.imageUrl}
+    const photoIds = noticeForm.images.map((_,i) => `${id}-p${i}`)
+    const n = {id, author:myIdentity, content, createdAt:Date.now(), photoIds}
     setNotices(list => [n, ...list])
-    if (noticeForm.imageUrl) setSyncedValue(noticePhotoKey(id), '', noticeForm.imageUrl)
+    photoIds.forEach((pid,i) => setSyncedValue(noticePhotoKey(pid), '', noticeForm.images[i]))
     setNoticeForm(null)
     fetch('/api/notify', {
       method: 'POST',
@@ -68,6 +73,7 @@ export default function NoticeBoard({ role, myTrainer }) {
     if (!window.confirm('이 공지를 삭제할까요?')) return
     setNotices(list => list.filter(x => x.id !== n.id))
     if (n.hasPhoto) setSyncedValue(noticePhotoKey(n.id), '', '')
+    ;(n.photoIds||[]).forEach(pid => setSyncedValue(noticePhotoKey(pid), '', ''))
   }
 
   const addComment = (n) => {
@@ -133,8 +139,15 @@ export default function NoticeBoard({ role, myTrainer }) {
                   <button className="btn btn-danger" style={{padding:'3px 8px',fontSize:11}} onClick={()=>deleteNotice(n)}>삭제</button>
                 )}
               </div>
-              <p style={{fontSize:13,color:'var(--text)',lineHeight:1.6,whiteSpace:'pre-wrap',margin:n.hasPhoto?'0 0 10px':0}}>{n.content}</p>
+              <p style={{fontSize:13,color:'var(--text)',lineHeight:1.6,whiteSpace:'pre-wrap',margin:(n.hasPhoto||n.photoIds?.length)?'0 0 10px':0}}>{n.content}</p>
               {n.hasPhoto && <NoticePhoto noticeId={n.id} style={{maxWidth:'100%',maxHeight:240,borderRadius:'var(--radius)',display:'block',cursor:'pointer'}} onClick={setPreview}/>}
+              {n.photoIds?.length>0 && (
+                <div style={{display:'grid',gridTemplateColumns:`repeat(${Math.min(n.photoIds.length,3)},1fr)`,gap:6}}>
+                  {n.photoIds.map(pid => (
+                    <NoticePhoto key={pid} noticeId={pid} style={{width:'100%',aspectRatio:'1',objectFit:'cover',borderRadius:'var(--radius)',cursor:'pointer'}} onClick={setPreview}/>
+                  ))}
+                </div>
+              )}
               {(n.comments||[]).length>0 && (
                 <div style={{marginTop:12,paddingTop:10,borderTop:'0.5px solid var(--border)',display:'flex',flexDirection:'column',gap:8}}>
                   {n.comments.map(c => (
@@ -200,14 +213,18 @@ export default function NoticeBoard({ role, myTrainer }) {
               <textarea value={noticeForm.content} onChange={e=>setNoticeForm(f=>({...f,content:e.target.value}))} rows={6} placeholder="전달할 내용을 적어주세요" style={{width:'100%',boxSizing:'border-box'}} autoFocus/>
             </div>
             <div style={{marginBottom:14}}>
-              <label style={{fontSize:12,color:'var(--text3)',display:'block',marginBottom:4}}>사진 (선택)</label>
-              {noticeForm.imageUrl && (
-                <div style={{marginBottom:6}}>
-                  <img src={noticeForm.imageUrl} alt="" style={{width:'100%',maxHeight:200,objectFit:'cover',borderRadius:'var(--radius)',marginBottom:6}}/>
-                  <button type="button" className="btn btn-danger" style={{padding:'5px 10px',fontSize:12}} onClick={()=>setNoticeForm(f=>({...f,imageUrl:''}))}>사진 삭제</button>
+              <label style={{fontSize:12,color:'var(--text3)',display:'block',marginBottom:4}}>사진 (선택, 최대 {MAX_NOTICE_PHOTOS}장)</label>
+              {noticeForm.images.length>0 && (
+                <div style={{display:'grid',gridTemplateColumns:'repeat(3,1fr)',gap:6,marginBottom:8}}>
+                  {noticeForm.images.map((img,i) => (
+                    <div key={i} style={{position:'relative'}}>
+                      <img src={img} alt="" style={{width:'100%',aspectRatio:'1',objectFit:'cover',borderRadius:'var(--radius)',display:'block'}}/>
+                      <button type="button" onClick={()=>removeNoticeImage(i)} style={{position:'absolute',top:4,right:4,width:20,height:20,borderRadius:'50%',border:'none',background:'rgba(0,0,0,.6)',color:'#fff',fontSize:12,lineHeight:'20px',padding:0,cursor:'pointer'}}>×</button>
+                    </div>
+                  ))}
                 </div>
               )}
-              <input type="file" accept="image/*" onChange={onNoticeImageChange}/>
+              {noticeForm.images.length<MAX_NOTICE_PHOTOS && <input type="file" accept="image/*" multiple onChange={onNoticeImageChange}/>}
               {noticeUploading && <span style={{fontSize:12,color:'var(--text3)'}}> 업로드 중…</span>}
             </div>
             <div className="modal-btns">
