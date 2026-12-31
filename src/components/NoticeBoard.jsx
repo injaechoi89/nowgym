@@ -1,9 +1,11 @@
 import { useState } from 'react'
 import { useSyncedState } from '../useSyncedState.js'
-import { setSyncedValue } from '../docStore.js'
+import { setSyncedValue, getSyncedValue } from '../docStore.js'
 import { readFileAsDataUrl, processImage } from '../photoUtils.js'
 import { noticePhotoKey } from '../noticePhotos.js'
+import { manualPhotoKey } from '../manualPhotos.js'
 import NoticePhoto from './NoticePhoto.jsx'
+import ManualPhoto from './ManualPhoto.jsx'
 import { NOTICES_STORE_KEY, NOTICES_INIT, MANUAL_SECTIONS_STORE_KEY, MANUAL_SECTIONS_INIT } from '../data.js'
 
 function Collapsible({ title, defaultOpen=false, children }) {
@@ -93,18 +95,46 @@ export default function NoticeBoard({ role, myTrainer }) {
     setNotices(list => list.map(x => x.id===n.id ? {...x, comments:(x.comments||[]).filter(y=>y.id!==c.id)} : x))
   }
 
-  const openNewSection = () => setSectionForm({id:null, title:'', body:''})
-  const openEditSection = (s) => setSectionForm({...s})
+  const [sectionUploading, setSectionUploading] = useState(false)
+  const openNewSection = () => setSectionForm({id:null, title:'', body:'', images:[], oldPhotoIds:[]})
+  const openEditSection = (s) => {
+    const oldPhotoIds = s.photoIds||[]
+    const images = oldPhotoIds.map(pid => getSyncedValue(manualPhotoKey(pid), '')).filter(Boolean)
+    setSectionForm({...s, images, oldPhotoIds})
+  }
+  const onSectionImageChange = async (e) => {
+    const files = Array.from(e.target.files||[])
+    if (!files.length) return
+    setSectionUploading(true)
+    try {
+      for (const file of files) {
+        const raw = await readFileAsDataUrl(file)
+        const compressed = await processImage(raw, { maxWidth: 900, quality: 0.6 })
+        setSectionForm(f => (f.images.length>=MAX_NOTICE_PHOTOS ? f : {...f, images:[...f.images, compressed]}))
+      }
+    } finally {
+      setSectionUploading(false)
+    }
+  }
+  const removeSectionImage = (i) => setSectionForm(f => ({...f, images: f.images.filter((_,idx)=>idx!==i)}))
   const saveSection = () => {
     if (!sectionForm.title.trim()) { alert('제목을 입력해주세요'); return }
     const id = sectionForm.id || 'm'+Date.now()
-    const ns = {id, title:sectionForm.title.trim(), body:sectionForm.body}
+    const photoIds = sectionForm.images.map((_,i) => `${id}-p${i}`)
+    const ns = {id, title:sectionForm.title.trim(), body:sectionForm.body, photoIds}
     setSections(list => sectionForm.id ? list.map(x => x.id===id ? ns : x) : [...list, ns])
+    const maxLen = Math.max(sectionForm.oldPhotoIds.length, photoIds.length)
+    for (let i=0; i<maxLen; i++) {
+      const key = manualPhotoKey(`${id}-p${i}`)
+      if (i < photoIds.length) setSyncedValue(key, '', sectionForm.images[i])
+      else setSyncedValue(key, '', '')
+    }
     setSectionForm(null)
   }
-  const deleteSection = (id) => {
+  const deleteSection = (s) => {
     if (!window.confirm('이 매뉴얼 항목을 삭제할까요?')) return
-    setSections(list => list.filter(x => x.id !== id))
+    setSections(list => list.filter(x => x.id !== s.id))
+    ;(s.photoIds||[]).forEach(pid => setSyncedValue(manualPhotoKey(pid), '', ''))
   }
   const moveSection = (index, dir) => {
     setSections(list => {
@@ -192,12 +222,19 @@ export default function NoticeBoard({ role, myTrainer }) {
               {s.body
                 ? <p style={{fontSize:13,color:'var(--text2)',lineHeight:1.7,whiteSpace:'pre-wrap',margin:'0 0 12px'}}>{s.body}</p>
                 : <p style={{fontSize:13,color:'var(--text3)',margin:'0 0 12px'}}>아직 내용이 없어요.</p>}
+              {s.photoIds?.length>0 && (
+                <div style={{display:'grid',gridTemplateColumns:`repeat(${Math.min(s.photoIds.length,3)},1fr)`,gap:6,marginBottom:12}}>
+                  {s.photoIds.map(pid => (
+                    <ManualPhoto key={pid} photoId={pid} style={{width:'100%',aspectRatio:'1',objectFit:'cover',borderRadius:'var(--radius)',cursor:'pointer'}} onClick={setPreview}/>
+                  ))}
+                </div>
+              )}
               {isOwner && (
                 <div style={{display:'flex',gap:6}}>
                   <button disabled={i===0} style={{background:'transparent',border:'1px solid var(--border)',borderRadius:8,width:32,color:i===0?'var(--border)':'var(--text2)',cursor:i===0?'default':'pointer'}} onClick={()=>moveSection(i,-1)}>▲</button>
                   <button disabled={i===sections.length-1} style={{background:'transparent',border:'1px solid var(--border)',borderRadius:8,width:32,color:i===sections.length-1?'var(--border)':'var(--text2)',cursor:i===sections.length-1?'default':'pointer'}} onClick={()=>moveSection(i,1)}>▼</button>
                   <button className="btn btn-outline" style={{flex:1,padding:8,fontSize:12}} onClick={()=>openEditSection(s)}>수정</button>
-                  <button className="btn btn-danger" style={{flex:1,padding:8,fontSize:12}} onClick={()=>deleteSection(s.id)}>삭제</button>
+                  <button className="btn btn-danger" style={{flex:1,padding:8,fontSize:12}} onClick={()=>deleteSection(s)}>삭제</button>
                 </div>
               )}
             </Collapsible>
@@ -246,6 +283,21 @@ export default function NoticeBoard({ role, myTrainer }) {
             <div style={{marginBottom:14}}>
               <label style={{fontSize:12,color:'var(--text3)',display:'block',marginBottom:4}}>내용</label>
               <textarea value={sectionForm.body} onChange={e=>setSectionForm(f=>({...f,body:e.target.value}))} rows={8} placeholder="절차나 안내 내용을 적어주세요" style={{width:'100%',boxSizing:'border-box'}}/>
+            </div>
+            <div style={{marginBottom:14}}>
+              <label style={{fontSize:12,color:'var(--text3)',display:'block',marginBottom:4}}>사진 (선택, 최대 {MAX_NOTICE_PHOTOS}장)</label>
+              {sectionForm.images.length>0 && (
+                <div style={{display:'grid',gridTemplateColumns:'repeat(3,1fr)',gap:6,marginBottom:8}}>
+                  {sectionForm.images.map((img,i) => (
+                    <div key={i} style={{position:'relative'}}>
+                      <img src={img} alt="" style={{width:'100%',aspectRatio:'1',objectFit:'cover',borderRadius:'var(--radius)',display:'block'}}/>
+                      <button type="button" onClick={()=>removeSectionImage(i)} style={{position:'absolute',top:4,right:4,width:20,height:20,borderRadius:'50%',border:'none',background:'rgba(0,0,0,.6)',color:'#fff',fontSize:12,lineHeight:'20px',padding:0,cursor:'pointer'}}>×</button>
+                    </div>
+                  ))}
+                </div>
+              )}
+              {sectionForm.images.length<MAX_NOTICE_PHOTOS && <input type="file" accept="image/*" multiple onChange={onSectionImageChange}/>}
+              {sectionUploading && <span style={{fontSize:12,color:'var(--text3)'}}> 업로드 중…</span>}
             </div>
             <div className="modal-btns">
               <button className="btn btn-outline" onClick={()=>setSectionForm(null)}>취소</button>
