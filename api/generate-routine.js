@@ -1,0 +1,64 @@
+// 회원 운동일지 기록을 바탕으로 "오늘 할 운동 루틴"을 AI가 구성해주는 엔드포인트입니다.
+// AI는 부위 구성·종목·세트 수만 정하고, 무게·횟수는 여기서 정하지 않습니다(프론트에서 각
+// 종목의 회원 최근 실제 기록을 그대로 채워넣습니다).
+// 필요한 환경변수(Vercel 프로젝트 설정 > Environment Variables에 등록):
+//   ANTHROPIC_API_KEY - console.anthropic.com > API Keys에서 발급
+export default async function handler(req, res) {
+  if (req.method !== 'POST') return res.status(405).json({ error: 'method not allowed' })
+  try {
+    const { memberName, trainer, history, exerciseCatalog } = req.body || {}
+    if (!memberName || !Array.isArray(history) || !Array.isArray(exerciseCatalog) || !exerciseCatalog.length) {
+      return res.status(400).json({ error: 'memberName, history, exerciseCatalog required' })
+    }
+
+    const apiKey = process.env.ANTHROPIC_API_KEY
+    if (!apiKey) {
+      return res.status(501).json({ error: 'AI 루틴 생성이 아직 설정되지 않았어요. ANTHROPIC_API_KEY 환경변수를 등록해주세요.' })
+    }
+
+    const catalogText = exerciseCatalog.map(e => `- ${e.name} (${e.category})`).join('\n')
+    const historyText = history.map(h => `- ${h.date} [${(h.parts||[]).join(', ')||'-'}]: ${(h.exercises||[]).join(', ')}`).join('\n')
+
+    const prompt = `당신은 피트니스 센터의 PT 트레이너입니다. 아래는 회원 "${memberName}"님의 최근 운동 기록입니다(담당 트레이너: ${trainer || '-'}).
+
+[최근 운동 기록]
+${historyText || '(기록 없음)'}
+
+[선택 가능한 전체 운동 종목 목록 - 반드시 이 목록에 있는 이름을 정확히 그대로만 사용하세요]
+${catalogText}
+
+이 회원의 최근 운동 패턴(자주 하는 부위, 종목)을 참고해서 오늘 하면 좋을 운동 루틴을 짜주세요. 가능하면 이 회원이 과거에 실제로 했던 종목 위주로 구성하고, 최근에 너무 뜸했던 부위가 있다면 균형있게 섞어주세요. 종목 수는 4~6개, 각 종목의 세트 수는 2~5 사이로 정하세요. 무게나 횟수는 정하지 마세요(이건 따로 처리합니다).
+
+아래 JSON 형식으로만 답하세요. 다른 설명이나 마크다운 없이 순수 JSON 객체 하나만 출력하세요:
+{"parts": ["부위1","부위2"], "exercises": [{"name":"종목명","sets":4}]}`
+
+    const r = await fetch('https://api.anthropic.com/v1/messages', {
+      method: 'POST',
+      headers: {
+        'x-api-key': apiKey,
+        'anthropic-version': '2026-10-21',
+        'content-type': 'application/json',
+      },
+      body: JSON.stringify({
+        model: 'claude-haiku-5-5',
+        max_tokens: 1000,
+        messages: [{ role: 'user', content: prompt }],
+      }),
+    })
+    const data = await r.json()
+    if (!r.ok) {
+      return res.status(500).json({ error: data?.error?.message || 'AI 호출에 실패했어요.' })
+    }
+    const text = (data.content || []).map(c => c.text || '').join('').trim()
+    const jsonText = text.replace(/^```(json)?/i, '').replace(/```$/, '').trim()
+    let parsed
+    try {
+      parsed = JSON.parse(jsonText)
+    } catch {
+      return res.status(500).json({ error: 'AI 응답을 해석하지 못했어요. 다시 시도해주세요.' })
+    }
+    res.status(200).json({ ok: true, parts: parsed.parts || [], exercises: parsed.exercises || [] })
+  } catch (e) {
+    res.status(500).json({ error: e.message })
+  }
+}

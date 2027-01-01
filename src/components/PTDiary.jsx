@@ -1,6 +1,6 @@
 import {useState, useEffect, useRef, useMemo} from 'react'
 import {useSyncedState} from '../useSyncedState.js'
-import {TODAY,TRAINERS,EXERCISES_INIT,PT_MEMBERS_INIT,PT_DATA,ML,WD,fmtDate,fmtDateShort,WORKOUT_LOGS_STORE_KEY,WORKOUT_LOGS_INIT,genToken} from '../data.js'
+import {TODAY,TRAINERS,EXERCISES_INIT,PT_MEMBERS_INIT,PT_DATA,ML,WD,BODY_PARTS,fmtDate,fmtDateShort,WORKOUT_LOGS_STORE_KEY,WORKOUT_LOGS_INIT,genToken} from '../data.js'
 import {shareKakaoText} from '../kakaoShare.js'
 import ExerciseVolumeModal from './ExerciseVolumeModal.jsx'
 import SingleSeriesLineChart from './SingleSeriesLineChart.jsx'
@@ -263,7 +263,9 @@ export default function PTDiary({role, myTrainer, diaryJump, onDiaryJumpHandled}
     setLogs(l=>{
       const rest=(l[effectiveTrainer]||[]).filter(x=>x.id!==id)
       const merged=[...rest,nl]
-      const forMember=merged.filter(x=>x.memberName===selMemberName).sort((a,b)=>new Date(a.date)-new Date(b.date))
+      // cnt("N번째")는 트레이너가 작성한 일지만으로 번호를 매깁니다. 회원이 직접 쓴 기록은
+      // 같은 피드에 섞여도 별도 배지("✏️ 회원 작성")로 보여주고 이 번호 체계엔 끼지 않습니다.
+      const forMember=merged.filter(x=>x.memberName===selMemberName && !x.selfLogged).sort((a,b)=>new Date(a.date)-new Date(b.date))
       const cntMap={}; forMember.forEach((x,i)=>{cntMap[x.id]=i+1})
       const next=merged.map(x=>x.memberName===selMemberName?{...x,cnt:cntMap[x.id]}:x)
       savedLog = next.find(x=>x.id===id)
@@ -276,7 +278,7 @@ export default function PTDiary({role, myTrainer, diaryJump, onDiaryJumpHandled}
     if (!window.confirm('이 운동 루틴을 삭제할까요?')) return
     setLogs(l=>{
       const rest=(l[effectiveTrainer]||[]).filter(x=>x.id!==log.id)
-      const forMember=rest.filter(x=>x.memberName===selMemberName).sort((a,b)=>new Date(a.date)-new Date(b.date))
+      const forMember=rest.filter(x=>x.memberName===selMemberName && !x.selfLogged).sort((a,b)=>new Date(a.date)-new Date(b.date))
       const cntMap={}; forMember.forEach((x,i)=>{cntMap[x.id]=i+1})
       return {...l,[effectiveTrainer]:rest.map(x=>x.memberName===selMemberName?{...x,cnt:cntMap[x.id]}:x)}
     })
@@ -450,7 +452,7 @@ export default function PTDiary({role, myTrainer, diaryJump, onDiaryJumpHandled}
               <div key={l.id} className="card" style={{marginBottom:10,cursor:'pointer'}} onClick={()=>{setSelLog(l);setSelDateKey(dateKeyOfDate(l.date));setView('detail')}}>
                 <div style={{background:'var(--surface1)',margin:'-16px -20px 10px',padding:'10px 16px',display:'flex',justifyContent:'space-between',alignItems:'center'}}>
                   <span style={{fontSize:13,fontWeight:500}}>{fmtDate(l.date)} ({WD[l.date.getDay()]})</span>
-                  <span className="badge badge-g">{l.cnt}번째</span>
+                  <span className={`badge ${l.selfLogged?'badge-o':'badge-g'}`}>{l.selfLogged?'✏️ 회원 작성':`${l.cnt}번째`}</span>
                 </div>
                 <div style={{display:'flex',gap:6,flexWrap:'wrap',marginBottom:8}}>
                   {l.parts.map(p=><span key={p} style={{fontSize:11,padding:'2px 8px',borderRadius:10,background:'var(--surface1)',color:'var(--text3)'}}>{p}</span>)}
@@ -467,17 +469,21 @@ export default function PTDiary({role, myTrainer, diaryJump, onDiaryJumpHandled}
           <div>
             <div className="card" style={{padding:0,overflow:'hidden',marginBottom:12}}>
               <div style={{background:'var(--green)',padding:'14px 16px'}}>
-                <div style={{color:'rgba(255,255,255,.85)',fontSize:12,marginBottom:3}}>{selLog.cnt}번째 수업 · {selLog.int}</div>
+                <div style={{color:'rgba(255,255,255,.85)',fontSize:12,marginBottom:3}}>{selLog.selfLogged?'✏️ 회원이 직접 작성':`${selLog.cnt}번째 수업`} · {selLog.int}</div>
                 <div style={{color:'#fff',fontSize:18,fontWeight:500}}>{fmtDate(selLog.date)} ({WD[selLog.date.getDay()]})</div>
                 <div style={{display:'flex',gap:6,flexWrap:'wrap',marginTop:6}}>{selLog.parts.map(p=><span key={p} style={{fontSize:11,background:'rgba(255,255,255,.25)',color:'#fff',padding:'2px 8px',borderRadius:10}}>{p}</span>)}</div>
               </div>
               <div style={{padding:'12px 16px',fontSize:13,color:'var(--text2)'}}>회원: {selLog.memberName}</div>
             </div>
             {selLog.memo&&<div className="card" style={{fontSize:13,color:'var(--text2)',lineHeight:1.7,marginBottom:12}}>📝 {selLog.memo}</div>}
-            <div style={{display:'flex',gap:8}}>
-              <button className="btn btn-outline" style={{flex:1}} onClick={()=>startEditRoutine(selLog)}>✏️ 루틴 수정</button>
-              <button className="btn btn-danger" style={{flex:1}} onClick={()=>deleteLog(selLog)}>삭제</button>
-            </div>
+            {selLog.selfLogged ? (
+              <div style={{fontSize:12,color:'var(--text3)',textAlign:'center',padding:'8px 0'}}>회원이 직접 작성한 기록이라 여기서는 수정할 수 없어요.</div>
+            ) : (
+              <div style={{display:'flex',gap:8}}>
+                <button className="btn btn-outline" style={{flex:1}} onClick={()=>startEditRoutine(selLog)}>✏️ 루틴 수정</button>
+                <button className="btn btn-danger" style={{flex:1}} onClick={()=>deleteLog(selLog)}>삭제</button>
+              </div>
+            )}
           </div>
           <div>
             {selLog.exs.map((e,i)=>(
@@ -533,7 +539,7 @@ export default function PTDiary({role, myTrainer, diaryJump, onDiaryJumpHandled}
             <div className="card" style={{marginBottom:12}}>
               <label style={{fontSize:12,color:'var(--text3)',display:'block',marginBottom:8}}>운동 부위</label>
               <div style={{display:'flex',gap:6,flexWrap:'wrap'}}>
-                {['가슴','등','하체','어깨','팔','코어','유산소','전신'].map(p=><button key={p} style={{padding:'5px 12px',border:'0.5px solid '+(wParts.includes(p)?'var(--green)':'var(--border)'),borderRadius:20,fontSize:12,background:wParts.includes(p)?'var(--green-light)':'transparent',color:wParts.includes(p)?'var(--green-dark)':'var(--text2)',cursor:'pointer'}} onClick={()=>togglePart(p)}>{p}</button>)}
+                {BODY_PARTS.map(p=><button key={p} style={{padding:'5px 12px',border:'0.5px solid '+(wParts.includes(p)?'var(--green)':'var(--border)'),borderRadius:20,fontSize:12,background:wParts.includes(p)?'var(--green-light)':'transparent',color:wParts.includes(p)?'var(--green-dark)':'var(--text2)',cursor:'pointer'}} onClick={()=>togglePart(p)}>{p}</button>)}
               </div>
             </div>
             <div className="card" style={{marginBottom:12}}>

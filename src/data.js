@@ -108,6 +108,27 @@ export const EX_CATEGORIES = {
   '유산소':['런닝머신','싸이클','로잉머신','줄넘기'],
 };
 export const EXERCISES_INIT = Object.entries(EX_CATEGORIES).flatMap(([cat,names])=>names.map((name,i)=>({id:`${cat}-${i}`,category:cat,name,desc:'',hasPhoto:false,videoUrl:'',createdBy:'원장님'})))
+export const BODY_PARTS = ['가슴','등','하체','어깨','팔','코어','유산소','전신']
+// 어떤 회원의 운동일지 목록(logs, 작성자 무관)에서 특정 종목을 가장 최근에 한 기록을 찾습니다.
+// 무게·횟수는 항상 "가장 최근에 한 기록"을 쓰고, 메모는 그 기록에 없으면 더 거슬러 올라가
+// "가장 최근에 메모가 남겨진 기록"을 따로 찾아 같이 돌려줍니다.
+export function latestExerciseRecord(logs, exName) {
+  const sorted = logs.slice().sort((a,b)=>new Date(b.date)-new Date(a.date))
+  let latest=null, latestMemo=null
+  for (const l of sorted) {
+    const found = l.exs.find(e=>e.name===exName)
+    if (!found) continue
+    if (!latest) latest = {date:l.date, sets:found.sets}
+    if (!latestMemo && found.memo && found.memo.trim()) latestMemo = found.memo
+    if (latest && latestMemo) break
+  }
+  if (!latest) return null
+  return {date:latest.date, sets:latest.sets, memo:latestMemo||''}
+}
+// 회원별 "AI 추천 루틴"을 회원 id로 보관합니다. 재생성하면 덮어쓰고(이전 이력은 남기지 않음),
+// lastGeneratedAt으로 하루 1회 생성 제한을 체크합니다.
+export const MEMBER_ROUTINES_STORE_KEY = 'nowgym-member-routines'
+export const MEMBER_ROUTINES_INIT = {}
 // 실수로 지운 운동 종목을 나중에 복구할 수 있도록 남겨두는 삭제 기록입니다.
 export const DELETED_EXERCISES_STORE_KEY = 'nowgym-deleted-exercises'
 export const DELETED_EXERCISES_INIT = []
