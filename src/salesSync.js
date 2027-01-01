@@ -13,11 +13,6 @@ const TAB_GIDS = {
   '2026-09': '110443872', '2026-10': '30278011', '2026-11': '76774746', '2026-12': '290806899',
 }
 
-function tabNameFor(key) {
-  const [y, m] = key.split('-')
-  return `${y.slice(2)}년 ${Number(m)}월`
-}
-
 function parseCSV(text) {
   const rows = []
   let row = [], field = '', inQuotes = false
@@ -47,9 +42,12 @@ function num(s) {
 // 못 찾은 값은 undefined로 두어, 호출하는 쪽에서 기존 값을 그대로 쓰도록 합니다.
 export async function fetchMonthSalesFromSheet(key) {
   const gid = TAB_GIDS[key]
-  const url = gid
-    ? `https://docs.google.com/spreadsheets/d/${SHEET_ID}/gviz/tq?tqx=out:csv&gid=${gid}`
-    : `https://docs.google.com/spreadsheets/d/${SHEET_ID}/gviz/tq?tqx=out:csv&sheet=${encodeURIComponent(tabNameFor(key))}`
+  // gid가 아직 등록 안 된 달(시트에 탭이 아직 없는 새해 1월 등)은 탭 이름으로 조회를
+  // 시도하지 않습니다. 구글 gviz는 존재하지 않는 시트 이름을 주면 에러 대신 엉뚱한(보통
+  // 첫 번째) 탭의 데이터를 돌려줄 때가 있어서, 실제로 없는 달의 매출이 다른 달 숫자로
+  // 잘못 표시되는 문제가 있었습니다. 탭이 생기면 위 TAB_GIDS에 gid 한 줄만 추가해주세요.
+  if (!gid) return null
+  const url = `https://docs.google.com/spreadsheets/d/${SHEET_ID}/gviz/tq?tqx=out:csv&gid=${gid}`
 
   const res = await fetch(url)
   if (!res.ok) return null
