@@ -297,6 +297,27 @@ export default function MemberDiaryView({ token }) {
             <div className="modal-title">{editingSelfLogId?'운동 기록 수정':'오늘 운동 기록하기'}</div>
             <label style={{fontSize:12,color:'var(--text3)',display:'block',marginBottom:4}}>날짜</label>
             <input type="date" value={wDate} onChange={e=>setWDate(e.target.value)} style={{marginBottom:10,width:'100%',boxSizing:'border-box'}}/>
+            {myLogs.filter(l=>l.id!==editingSelfLogId).length>0 && (
+              <div style={{marginBottom:12}}>
+                <label style={{fontSize:12,color:'var(--text3)',display:'block',marginBottom:4}}>이전 루틴 불러오기 (종목·세트를 그대로 가져와요)</label>
+                <select
+                  value=""
+                  onChange={e=>{
+                    const picked = myLogs.find(l=>l.id===e.target.value)
+                    if (!picked) return
+                    if (wExs.length && !window.confirm('지금 작성중인 내용을 덮어쓸까요?')) return
+                    setWParts([...picked.parts])
+                    setWExs(picked.exs.map(ex=>({name:ex.name, memo:ex.memo||'', sets:ex.sets.map(s=>({...s}))})))
+                  }}
+                  style={{width:'100%'}}
+                >
+                  <option value="">선택해주세요</option>
+                  {myLogs.filter(l=>l.id!==editingSelfLogId).map(l=>(
+                    <option key={l.id} value={l.id}>{fmtDate(l.date)} · {l.parts.join(', ')||'부위 없음'}</option>
+                  ))}
+                </select>
+              </div>
+            )}
             <label style={{fontSize:12,color:'var(--text3)',display:'block',marginBottom:6}}>컨디션</label>
             <div style={{display:'flex',gap:6,marginBottom:10}}>
               {['😄 최상','🙂 좋음','😐 보통','😣 안좋음'].map(v=><button key={v} style={{flex:1,minWidth:0,padding:'6px 2px',border:'0.5px solid '+(wInt===v?'var(--green)':'var(--border)'),borderRadius:'var(--radius)',background:wInt===v?'var(--green-light)':'transparent',fontSize:11,cursor:'pointer',color:wInt===v?'var(--green-dark)':'var(--text2)',fontWeight:wInt===v?500:400}} onClick={()=>setWInt(v)}>{v}</button>)}
