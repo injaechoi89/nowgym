@@ -146,7 +146,7 @@ export default function MemberDiaryView({ token }) {
   const cooldownActive = !!(lastGenerated && (Date.now()-lastGenerated.generatedAt < GEN_COOLDOWN_MS))
   const generateRoutine = async () => {
     if (!canGenerate || genLoading) return
-    if (cooldownActive) { alert('루틴은 하루에 한 번만 새로 만들 수 있어요. 내일 다시 시도해주세요.'); return }
+    if (cooldownActive) { alert('추천 루틴은 하루에 한 번만 새로 만들 수 있어요. 내일 다시 시도해주세요.'); return }
     const todayKey = toDateInput(TODAY)
     const existingToday = myLogs.find(l=>l.selfLogged && toDateInput(l.date)===todayKey)
     if (existingToday && !window.confirm('오늘 날짜로 된 기록이 이미 있어요. 새로 만들면 덮어써요. 계속할까요?')) return
@@ -234,7 +234,7 @@ export default function MemberDiaryView({ token }) {
             <button className="btn btn-g" style={{flex:1}} disabled={genLoading||!canGenerate||cooldownActive} onClick={generateRoutine}>{genLoading?'생성 중…':'🤖 추천 루틴 생성'}</button>
           </div>
           {!canGenerate && <div style={{fontSize:11,color:'var(--text3)',marginTop:8}}>운동 기록이 3개 이상 쌓이면 AI 추천 루틴을 만들 수 있어요.</div>}
-          {canGenerate && cooldownActive && <div style={{fontSize:11,color:'var(--text3)',marginTop:8}}>루틴은 하루에 한 번만 새로 만들 수 있어요.</div>}
+          {canGenerate && cooldownActive && <div style={{fontSize:11,color:'var(--text3)',marginTop:8}}>추천 루틴은 하루에 한 번만 새로 만들 수 있어요.</div>}
           {canGenerate && !cooldownActive && <div style={{fontSize:11,color:'var(--text3)',marginTop:8}}>오늘 날짜로 된 운동 기록을 바로 만들어줘요. 아래 목록에서 다시 열어 수정할 수 있어요.</div>}
         </div>
         {myLogs.length===0 && <div style={{textAlign:'center',padding:'3rem 1rem',color:'var(--text3)'}}>아직 기록된 운동일지가 없어요.</div>}
@@ -243,7 +243,7 @@ export default function MemberDiaryView({ token }) {
             <div style={{display:'flex',justifyContent:'space-between',alignItems:'center',marginBottom:8,flexWrap:'wrap',gap:6}}>
               <span style={{fontSize:14,fontWeight:600}}>{fmtDate(l.date)} ({WD[l.date.getDay()]})</span>
               <div style={{display:'flex',gap:6,alignItems:'center'}}>
-                {l.aiGenerated ? <span className="badge badge-o">🤖 AI 추천</span> : l.selfLogged && <span className="badge badge-o">✏️ 내가 작성</span>}
+                {l.aiGenerated ? <span className="badge badge-o">🤖 추천 루틴</span> : l.selfLogged && <span className="badge badge-o">✏️ 내가 작성</span>}
                 <span className="badge badge-g">컨디션 · {l.int}</span>
               </div>
             </div>
