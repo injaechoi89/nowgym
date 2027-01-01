@@ -1,6 +1,6 @@
 import {useState, useEffect, Fragment} from 'react'
 import {useSyncedState} from '../useSyncedState.js'
-import {TODAY, TRAINERS, PT_DATA, PT_MEMBERS_INIT, DAYS, ML, FIXED_PT_STORE_KEY, FIXED_PT_INIT} from '../data.js'
+import {TODAY, TRAINERS, PT_DATA, PT_MEMBERS_INIT, DAYS, ML, FIXED_PT_STORE_KEY, FIXED_PT_INIT, VAC_DATA} from '../data.js'
 import {getPtHoursSettings, subscribePtHoursSettings, buildHourSlots} from '../ptHoursSettings.js'
 import {dateKeyToDate, contractIdForType as contractIdForTypeShared, computeSessionNumber as computeSessionNumberShared} from '../ptSession.js'
 
@@ -38,6 +38,8 @@ export default function PT({role, myTrainer, onOpenDiary}) {
   const [offset, setOffset] = useState(0)
   const [ptData, setPtData] = useSyncedState('nowgym-pt-schedule', PT_DATA)
   const [members] = useSyncedState('nowgym-pt-members', PT_MEMBERS_INIT)
+  const [vacData] = useSyncedState('nowgym-vacations', VAC_DATA)
+  const vacSetForTrainer = new Set(vacData[effectiveTrainer]||[])
   const [hoursSettings, setHoursSettings] = useState(getPtHoursSettings())
   useEffect(() => subscribePtHoursSettings(setHoursSettings), [])
   const myHours = hoursSettings[effectiveTrainer] || {start:'09:00', end:'19:00'}
@@ -466,7 +468,8 @@ export default function PT({role, myTrainer, onOpenDiary}) {
                 {DAYS.map((d,i)=>{
                   const dt=new Date(mon); dt.setDate(dt.getDate()+i)
                   const isTd=offset===0&&i===todayDow
-                  return <th key={i} colSpan={2} style={{padding:'4px 4px',textAlign:'center',color:isTd?'var(--blue)':'var(--text3)',fontWeight:500,borderLeft:'2px solid var(--border-strong)',background:i%2===0?'var(--surface)':'var(--surface1)'}}>{d}<br/><span style={{fontWeight:400,color:'var(--text3)'}}>{dt.getDate()}</span></th>
+                  const isVac=vacSetForTrainer.has(toKey(dt))
+                  return <th key={i} colSpan={2} style={{padding:'4px 4px',textAlign:'center',color:isVac?'var(--red)':isTd?'var(--blue)':'var(--text3)',fontWeight:isVac?700:500,borderLeft:'2px solid var(--border-strong)',background:i%2===0?'var(--surface)':'var(--surface1)'}}>{isVac?'휴무':d}<br/><span style={{fontWeight:400,color:isVac?'var(--red)':'var(--text3)'}}>{dt.getDate()}</span></th>
                 })}
               </tr>
               <tr>

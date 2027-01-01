@@ -1,6 +1,6 @@
 import {useState} from 'react'
 import {useSyncedState} from '../useSyncedState.js'
-import {TODAY,ML,WD,TRAINERS,VAC_DATA,VAC_LEGACY_NOTE,isVacNote,vacationEntriesInYear,HOL_RECORDS_INIT,VACATION_QUOTA_INIT,VACATION_REQUESTS_STORE_KEY,VACATION_REQUESTS_INIT,datesBetween,formatVacPeriod,fmt,fmtDate,toDateInput,isPast,extendExpiryForVacationDays,PT_MEMBERS_INIT,PT_DATA} from '../data.js'
+import {TODAY,ML,WD,TRAINERS,VAC_DATA,VAC_LEGACY_NOTE,isVacNote,vacationEntriesInYear,HOL_RECORDS_INIT,VACATION_QUOTA_INIT,VACATION_REQUESTS_STORE_KEY,VACATION_REQUESTS_INIT,datesBetween,formatVacPeriod,fmt,fmtDate,fmtDateShort,toDateInput,isPast,extendExpiryForVacationDays,previewVacationAffectedMembers,PT_MEMBERS_INIT,PT_DATA} from '../data.js'
 import {HOL_TYPES,HOL_TYPE_COLOR,holidayBonusAmount,recordBonusAmount,holidayLabel} from '../holSettings.js'
 const holAmt = holidayBonusAmount
 const holLbl = holidayLabel
@@ -275,6 +275,21 @@ export default function Schedule({role, myTrainer}) {
               <label style={{fontSize:12,color:'var(--text3)',display:'block',marginBottom:4}}>종료일</label>
               <input type="date" value={reqForm.end} onChange={e=>setReqForm(f=>({...f,end:e.target.value}))} style={{width:'100%'}}/>
             </div>
+            {reqForm.start && reqForm.end && reqForm.start<=reqForm.end && (()=>{
+              const affected = previewVacationAffectedMembers(effectiveTrainer, datesBetween(reqForm.start,reqForm.end), ptData)
+              if (!affected.length) return null
+              return (
+                <div style={{background:'var(--amber-light)',borderRadius:'var(--radius)',padding:'10px 12px',marginBottom:14,fontSize:12,color:'var(--amber)'}}>
+                  <div style={{fontWeight:600,marginBottom:4}}>🌴 이 기간에 PT가 예정된 회원님</div>
+                  <div style={{color:'var(--text2)',lineHeight:1.6}}>
+                    {affected.map(a=>(
+                      <div key={a.name}>{a.name}님 ({a.dates.map(fmtDateShort).join(', ')})</div>
+                    ))}
+                  </div>
+                  <div style={{marginTop:6,color:'var(--text2)'}}>휴가가 승인되면 위 회원님들의 PT 만료일이 겹치는 주차당 7일씩 자동 연장돼요.</div>
+                </div>
+              )
+            })()}
             <div className="modal-btns">
               <button className="btn btn-outline" onClick={()=>setReqForm(null)}>취소</button>
               <button className="btn btn-g" onClick={submitRequest}>신청하기</button>

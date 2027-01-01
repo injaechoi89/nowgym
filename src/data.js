@@ -224,22 +224,48 @@ export function addWeeks(d,w){const r=asDate(d);const r2=new Date(r);r2.setDate(
 export function isPast(d){return d<new Date(TODAY.getFullYear(),TODAY.getMonth(),TODAY.getDate());}
 export function isHoliday(y,m,d){const dw=new Date(y,m-1,d).getDay();const ph=PH.has(y+'-'+m+'-'+d);return{isSat:dw===6,isSun:dw===0,isPh:ph,isH:dw===0||dw===6||ph};}
 
+// dateKey('y-m-d' 문자열)가 속한 주의 월요일 날짜를 같은 형식의 키로 반환합니다.
+// 주차를 구분하는 용도로만 쓰이며(달력 표시용 아님), 휴가 연장 로직에서 "몇 번 겹쳤는지"가
+// 아니라 "몇 개 주차에 걸쳐 겹쳤는지"를 세기 위한 기준입니다.
+function mondayKeyOfDateKey(dateKeyStr) {
+  const [y,m,d] = dateKeyStr.split('-').map(Number)
+  const dt = new Date(y, m-1, d)
+  const dow = dt.getDay()
+  const diff = dow===0 ? -6 : 1-dow
+  const monday = new Date(y, m-1, d+diff)
+  return `${monday.getFullYear()}-${monday.getMonth()+1}-${monday.getDate()}`
+}
+
 // 트레이너의 휴가가 승인되면, 그 휴가 기간 중 실제로 그 트레이너와 PT 예약이 잡혀있던
-// 회원(개인 일정 제외)의 계약 만료일을 놓친 날짜 수만큼 1주일씩 자동으로 연장합니다.
-// 예약에 contractId가 있으면 그 계약을, 없으면(레거시) 회원의 현재 만료일 자체를 늘립니다.
+// 회원(개인 일정 제외)의 계약 만료일을 자동으로 연장합니다. 같은 주차에 휴가와 PT 수업이
+// 여러 번 겹쳐도 그 주차는 7일만 연장하고, 겹치는 주차가 여러 개면 주차 수만큼 7일씩
+// 누적해서 연장합니다(휴가 "횟수"가 아니라 겹치는 "주차 수" 기준). 예약에 contractId가
+// 있으면 그 계약을, 없으면(레거시) 회원의 현재 만료일 자체를 늘립니다.
 export function extendExpiryForVacationDays(trainer, dateKeys, members, ptData) {
   const dateKeySet = new Set(dateKeys)
   const pts = (ptData[trainer] || []).filter(p => p.type !== 'personal' && dateKeySet.has(p.dateKey))
   if (!pts.length) return { members, extended: [] }
+
+  // (회원명 + 계약id + 주차) 조합으로 묶어서, 같은 주차에 여러 번 겹쳐도 한 번만 셉니다.
+  const byMemberWeek = new Map()
+  for (const p of pts) {
+    const weekKey = mondayKeyOfDateKey(p.dateKey)
+    const key = `${p.m}__${p.contractId||''}__${weekKey}`
+    const entry = byMemberWeek.get(key)
+    if (entry) entry.dates.push(p.dateKey)
+    else byMemberWeek.set(key, {name:p.m, contractId:p.contractId, dates:[p.dateKey]})
+  }
+
   const extended = []
   let next = members
-  for (const p of pts) {
-    const idx = next.findIndex(m => m.name === p.m)
+  for (const {name, contractId, dates} of byMemberWeek.values()) {
+    const idx = next.findIndex(m => m.name === name)
     if (idx < 0) continue
     const mem = next[idx]
+    const repDate = dates.slice().sort()[0]
     const contracts = mem.contracts && mem.contracts.length ? mem.contracts : null
-    const cIdx = contracts ? contracts.findIndex(c => c.id === p.contractId) : -1
-    const histEntry = {date:p.dateKey, days:7, reason:'휴가', trainer, extendedAt:Date.now()}
+    const cIdx = contracts ? contracts.findIndex(c => c.id === contractId) : -1
+    const histEntry = {date:repDate, days:7, reason:'휴가', trainer, extendedAt:Date.now()}
     if (contracts && cIdx >= 0) {
       const c = contracts[cIdx]
       const curExpire = c.expire ? asDate(c.expire) : addWeeks(c.start, c.product.weeks)
@@ -247,15 +273,28 @@ export function extendExpiryForVacationDays(trainer, dateKeys, members, ptData) 
       const newContracts = contracts.map((x,i) => i===cIdx ? {...x, expire:newExpire, extensionHistory:[...(x.extensionHistory||[]), histEntry]} : x)
       const isLatest = cIdx === contracts.length-1
       next = next.map((m,i) => i===idx ? {...m, contracts:newContracts, ...(isLatest?{expire:newExpire}:{})} : m)
-      extended.push({name:mem.name, date:p.dateKey, newExpire})
+      extended.push({name, date:repDate, newExpire})
     } else {
       const curExpire = mem.expire ? asDate(mem.expire) : addWeeks(mem.start, mem.product.weeks)
       const newExpire = new Date(curExpire); newExpire.setDate(newExpire.getDate()+7)
       next = next.map((m,i) => i===idx ? {...m, expire:newExpire, extensionHistory:[...(m.extensionHistory||[]), histEntry]} : m)
-      extended.push({name:mem.name, date:p.dateKey, newExpire})
+      extended.push({name, date:repDate, newExpire})
     }
   }
   return { members: next, extended }
+}
+
+// 휴가 신청 화면에서, 신청하려는 기간에 실제 PT 예약이 잡혀있어 만료일 연장 대상이 될
+// 회원 이름과 날짜를 미리 보여주기 위한 함수입니다(실제 연장은 승인 시점에만 일어남).
+export function previewVacationAffectedMembers(trainer, dateKeys, ptData) {
+  const dateKeySet = new Set(dateKeys)
+  const pts = (ptData[trainer] || []).filter(p => p.type !== 'personal' && dateKeySet.has(p.dateKey))
+  const byMember = new Map()
+  for (const p of pts) {
+    if (!byMember.has(p.m)) byMember.set(p.m, [])
+    byMember.get(p.m).push(p.dateKey)
+  }
+  return [...byMember.entries()].map(([name, dates]) => ({name, dates: dates.sort()}))
 }
 
 // 특정 날짜 대신 "관리시스템 사용 전에 이미 썼다"는 걸 개수로만 기록하는 휴가 항목입니다.
