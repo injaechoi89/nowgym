@@ -59,7 +59,7 @@ ${catalogText}
       if (start<0 || end<0 || end<start) throw new Error('no json found')
       parsed = JSON.parse(text.slice(start, end+1))
     } catch {
-      return res.status(500).json({ error: 'AI 응답을 해석하지 못했어요. 다시 시도해주세요.', raw: text.slice(0,300) })
+      return res.status(500).json({ error: 'AI 응답을 해석하지 못했어요. 다시 시도해주세요.', raw: text, stopReason: data.stop_reason, blockTypes: (data.content||[]).map(c=>c.type) })
     }
     res.status(200).json({ ok: true, parts: parsed.parts || [], exercises: parsed.exercises || [] })
   } catch (e) {
