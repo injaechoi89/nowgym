@@ -40,8 +40,11 @@ ${catalogText}
         'content-type': 'application/json',
       },
       body: JSON.stringify({
+        // 이 모델은 답을 쓰기 전에 내부적으로 "생각"(thinking) 토큰을 먼저 소모하는 경우가 있어서,
+        // max_tokens가 너무 작으면 생각만 하다가 실제 답(JSON)은 한 글자도 못 쓰고 끝나버립니다.
+        // 그래서 실제 JSON 분량에 비해 넉넉하게 잡아둡니다.
         model: 'claude-haiku-5-5',
-        max_tokens: 1500,
+        max_tokens: 4000,
         messages: [{ role: 'user', content: prompt }],
       }),
     })
@@ -59,7 +62,7 @@ ${catalogText}
       if (start<0 || end<0 || end<start) throw new Error('no json found')
       parsed = JSON.parse(text.slice(start, end+1))
     } catch {
-      return res.status(500).json({ error: 'AI 응답을 해석하지 못했어요. 다시 시도해주세요.', raw: text, stopReason: data.stop_reason, blockTypes: (data.content||[]).map(c=>c.type) })
+      return res.status(500).json({ error: 'AI 응답을 해석하지 못했어요. 다시 시도해주세요.' })
     }
     res.status(200).json({ ok: true, parts: parsed.parts || [], exercises: parsed.exercises || [] })
   } catch (e) {
