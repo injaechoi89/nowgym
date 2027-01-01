@@ -286,6 +286,7 @@ export default function MemberDiaryView({ token }) {
                 </div>
               ))}
               <button className="btn btn-outline" style={{width:'100%'}} onClick={()=>{setExModalTarget('routine');setExPickSearch('');setExModal(true)}}>+ 종목 추가</button>
+              <div style={{fontSize:11,color:'var(--text3)',textAlign:'center',marginTop:8}}>수정하면 바로 저장돼요</div>
             </div>
           )}
         </div>
