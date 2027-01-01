@@ -1,6 +1,6 @@
 import {useState, useEffect} from 'react'
 import {useSyncedState} from '../useSyncedState.js'
-import {TODAY,TRAINERS,PRODUCTS_INIT,PT_MEMBERS_INIT,PT_DATA,WD,fmt,fmtDate,toDateInput,addWeeks,genToken,TRAINER_FULL_NAME} from '../data.js'
+import {TODAY,TRAINERS,PRODUCTS_INIT,PT_MEMBERS_INIT,PT_DATA,WD,fmt,fmtDate,fmtDateShort,toDateInput,addWeeks,genToken,TRAINER_FULL_NAME} from '../data.js'
 import {shareKakaoText} from '../kakaoShare.js'
 export default function PTContract({role, myTrainer, contractJump, onContractJumpHandled, contractPrefill, onContractPrefillHandled}) {
   const isOwner = role==='원장님'
@@ -45,7 +45,7 @@ export default function PTContract({role, myTrainer, contractJump, onContractJum
     const cTotal=c.count??c.product.count
     setForm({name:m.name,phone:m.phone,birth:m.birth,gender:m.gender,trainer:m.trainer,goal:m.goal||'',regType:c.regType,source:c.source||'센터배정',payMethod:c.payMethod,start,actual:c.actual,staff:c.staff,productId:c.product.id,
       expire:c.expire?toDateInput(c.expire):toDateInput(addWeeks(c.start,c.product.weeks)),
-      count:cTotal,remaining:Math.max(0,cTotal-(c.startOffset||0))})
+      count:cTotal,remaining:Math.max(0,cTotal-(c.startOffset||0)),extensionHistory:c.extensionHistory||[]})
     setCur(m);setRenewMode(false);setEditContractId(c.id);setView('form')
   }
   useEffect(()=>{
@@ -245,6 +245,13 @@ export default function PTContract({role, myTrainer, contractJump, onContractJum
               </div>
               <div style={{fontSize:11,color:'var(--text3)',margin:'12px 0 6px'}}>필요하면 아래 값을 직접 조정할 수 있어요 (기본값: 선택 상품 기준 자동 계산)</div>
               <div className="rrow"><span className="rl">만료일</span><input type="date" value={form.expire} onChange={e=>setForm(f=>({...f,expire:e.target.value}))} style={{border:'none',background:'transparent',fontSize:13}}/></div>
+              {form.extensionHistory?.length>0 && (
+                <div style={{fontSize:11,color:'var(--text3)',margin:'2px 0 6px',lineHeight:1.6}}>
+                  {form.extensionHistory.map((h,i)=>(
+                    <div key={i}>🌴 {fmtDate(h.extendedAt)}에 {h.trainer} 트레이너 휴가로 {h.days}일 연장됨 ({fmtDateShort(h.date)} 수업)</div>
+                  ))}
+                </div>
+              )}
               <div className="rrow"><span className="rl">PT 총 횟수</span><input type="number" value={form.count} onChange={e=>setForm(f=>({...f,count:e.target.value}))} style={{border:'none',background:'transparent',textAlign:'right',fontSize:13,outline:'none'}}/></div>
               <div className="rrow"><span className="rl">PT 남은 횟수</span><input type="number" value={form.remaining} onChange={e=>setForm(f=>({...f,remaining:e.target.value}))} style={{border:'none',background:'transparent',textAlign:'right',fontSize:13,outline:'none'}}/></div>
               <div style={{fontSize:11,color:'var(--text3)',marginTop:4}}>다른 곳에서 이미 진행해서 총 횟수보다 남은 횟수가 적다면, 남은 횟수만 줄여서 적어주세요. 스케줄에 그 다음 회차부터 이어서 표시돼요.</div>
@@ -289,6 +296,13 @@ export default function PTContract({role, myTrainer, contractJump, onContractJum
                       <div className="rrow"><span className="rl">PT 남은 횟수</span><span className="rv">{Math.max(0,(c.count??c.product.count)-(c.startOffset||0))}회</span></div>
                       <div className="rrow"><span className="rl">시작일</span><span className="rv">{fmtDate(c.start)}</span></div>
                       <div className="rrow"><span className="rl">만료일</span><span className="rv">{fmtDate(expire)}</span></div>
+                      {c.extensionHistory?.length>0 && (
+                        <div style={{fontSize:11,color:'var(--text3)',margin:'2px 0 8px',lineHeight:1.6}}>
+                          {c.extensionHistory.map((h,i)=>(
+                            <div key={i}>🌴 {fmtDate(h.extendedAt)}에 {h.trainer} 트레이너 휴가로 {h.days}일 연장됨 ({fmtDateShort(h.date)} 수업)</div>
+                          ))}
+                        </div>
+                      )}
                       <div className="rrow"><span className="rl">등록 구분</span><span className="rv">{c.regType}</span></div>
                       {c.regType==='신규' && c.source && <div className="rrow"><span className="rl">유입 경로</span><span className="rv">{c.source==='소개'?'소개':'센터 배정'}</span></div>}
                       <div className="rrow"><span className="rl">결제 방법</span><span className="rv">{c.payMethod}</span></div>

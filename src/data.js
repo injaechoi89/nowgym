@@ -239,18 +239,19 @@ export function extendExpiryForVacationDays(trainer, dateKeys, members, ptData) 
     const mem = next[idx]
     const contracts = mem.contracts && mem.contracts.length ? mem.contracts : null
     const cIdx = contracts ? contracts.findIndex(c => c.id === p.contractId) : -1
+    const histEntry = {date:p.dateKey, days:7, reason:'휴가', trainer, extendedAt:Date.now()}
     if (contracts && cIdx >= 0) {
       const c = contracts[cIdx]
       const curExpire = c.expire ? asDate(c.expire) : addWeeks(c.start, c.product.weeks)
       const newExpire = new Date(curExpire); newExpire.setDate(newExpire.getDate()+7)
-      const newContracts = contracts.map((x,i) => i===cIdx ? {...x, expire:newExpire} : x)
+      const newContracts = contracts.map((x,i) => i===cIdx ? {...x, expire:newExpire, extensionHistory:[...(x.extensionHistory||[]), histEntry]} : x)
       const isLatest = cIdx === contracts.length-1
       next = next.map((m,i) => i===idx ? {...m, contracts:newContracts, ...(isLatest?{expire:newExpire}:{})} : m)
       extended.push({name:mem.name, date:p.dateKey, newExpire})
     } else {
       const curExpire = mem.expire ? asDate(mem.expire) : addWeeks(mem.start, mem.product.weeks)
       const newExpire = new Date(curExpire); newExpire.setDate(newExpire.getDate()+7)
-      next = next.map((m,i) => i===idx ? {...m, expire:newExpire} : m)
+      next = next.map((m,i) => i===idx ? {...m, expire:newExpire, extensionHistory:[...(m.extensionHistory||[]), histEntry]} : m)
       extended.push({name:mem.name, date:p.dateKey, newExpire})
     }
   }

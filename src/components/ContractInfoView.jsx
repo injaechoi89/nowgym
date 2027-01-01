@@ -1,5 +1,5 @@
 import { useSyncedState } from '../useSyncedState.js'
-import { PT_MEMBERS_INIT, TRAINER_FULL_NAME, fmt, fmtDate, addWeeks } from '../data.js'
+import { PT_MEMBERS_INIT, TRAINER_FULL_NAME, fmt, fmtDate, fmtDateShort, addWeeks } from '../data.js'
 
 // 회원이 로그인 없이, 본인 전용 링크(토큰)로 PT 이용 계약서를 볼 수 있는 공개 화면입니다.
 // contractId를 함께 전달하면(가입서 카카오 발송 등) 그 당시의 계약을 그대로 고정해서 보여주고,
@@ -43,6 +43,13 @@ export default function ContractInfoView({ token, contractId }) {
             <div className="rrow"><span className="rl">PT 횟수</span><span className="rv">{c.count??c.product.count}회</span></div>
             <div className="rrow"><span className="rl">시작일</span><span className="rv">{fmtDate(c.start)}</span></div>
             <div className="rrow"><span className="rl">만료일</span><span className="rv">{fmtDate(expire)}</span></div>
+            {c.extensionHistory?.length>0 && (
+              <div style={{fontSize:11,color:'var(--text3)',margin:'2px 0 8px',lineHeight:1.6}}>
+                {c.extensionHistory.map((h,i)=>(
+                  <div key={i}>🌴 트레이너 휴가로 {fmtDateShort(h.date)} 수업이 {h.days}일 연장됐어요.</div>
+                ))}
+              </div>
+            )}
             <div className="rrow"><span className="rl">등록 구분</span><span className="rv">{c.regType}</span></div>
             <div className="rrow"><span className="rl">결제 방법</span><span className="rv">{c.payMethod}</span></div>
             <div className="rrow"><span className="rl">정가</span><span className="rv">{fmt(c.product.price)}</span></div>
