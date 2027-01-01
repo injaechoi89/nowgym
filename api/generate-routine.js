@@ -41,7 +41,7 @@ ${catalogText}
       },
       body: JSON.stringify({
         model: 'claude-haiku-5-5',
-        max_tokens: 1000,
+        max_tokens: 1500,
         messages: [{ role: 'user', content: prompt }],
       }),
     })
@@ -49,13 +49,17 @@ ${catalogText}
     if (!r.ok) {
       return res.status(500).json({ error: data?.error?.message || 'AI 호출에 실패했어요.' })
     }
-    const text = (data.content || []).map(c => c.text || '').join('').trim()
-    const jsonText = text.replace(/^```(json)?/i, '').replace(/```$/, '').trim()
+    const text = (data.content || []).filter(c => c.type==='text').map(c => c.text || '').join('').trim()
+    // 모델이 지시를 따르지 않고 JSON 앞뒤에 설명을 덧붙이는 경우를 대비해, 첫 '{'부터 마지막 '}'까지만
+    // 잘라내서 파싱합니다(코드펜스로 감싸 보내는 경우도 이 범위 안에 포함되므로 같이 처리됩니다).
+    const start = text.indexOf('{')
+    const end = text.lastIndexOf('}')
     let parsed
     try {
-      parsed = JSON.parse(jsonText)
+      if (start<0 || end<0 || end<start) throw new Error('no json found')
+      parsed = JSON.parse(text.slice(start, end+1))
     } catch {
-      return res.status(500).json({ error: 'AI 응답을 해석하지 못했어요. 다시 시도해주세요.' })
+      return res.status(500).json({ error: 'AI 응답을 해석하지 못했어요. 다시 시도해주세요.', raw: text.slice(0,300) })
     }
     res.status(200).json({ ok: true, parts: parsed.parts || [], exercises: parsed.exercises || [] })
   } catch (e) {
