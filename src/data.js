@@ -125,10 +125,6 @@ export function latestExerciseRecord(logs, exName) {
   if (!latest) return null
   return {date:latest.date, sets:latest.sets, memo:latestMemo||''}
 }
-// 회원별 "AI 추천 루틴"을 회원 id로 보관합니다. 재생성하면 덮어쓰고(이전 이력은 남기지 않음),
-// lastGeneratedAt으로 하루 1회 생성 제한을 체크합니다.
-export const MEMBER_ROUTINES_STORE_KEY = 'nowgym-member-routines'
-export const MEMBER_ROUTINES_INIT = {}
 // 실수로 지운 운동 종목을 나중에 복구할 수 있도록 남겨두는 삭제 기록입니다.
 export const DELETED_EXERCISES_STORE_KEY = 'nowgym-deleted-exercises'
 export const DELETED_EXERCISES_INIT = []

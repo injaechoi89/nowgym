@@ -452,7 +452,7 @@ export default function PTDiary({role, myTrainer, diaryJump, onDiaryJumpHandled}
               <div key={l.id} className="card" style={{marginBottom:10,cursor:'pointer'}} onClick={()=>{setSelLog(l);setSelDateKey(dateKeyOfDate(l.date));setView('detail')}}>
                 <div style={{background:'var(--surface1)',margin:'-16px -20px 10px',padding:'10px 16px',display:'flex',justifyContent:'space-between',alignItems:'center'}}>
                   <span style={{fontSize:13,fontWeight:500}}>{fmtDate(l.date)} ({WD[l.date.getDay()]})</span>
-                  <span className={`badge ${l.selfLogged?'badge-o':'badge-g'}`}>{l.selfLogged?'✏️ 회원 작성':`${l.cnt}번째`}</span>
+                  <span className={`badge ${l.selfLogged?'badge-o':'badge-g'}`}>{l.aiGenerated?'🤖 AI 추천':l.selfLogged?'✏️ 회원 작성':`${l.cnt}번째`}</span>
                 </div>
                 <div style={{display:'flex',gap:6,flexWrap:'wrap',marginBottom:8}}>
                   {l.parts.map(p=><span key={p} style={{fontSize:11,padding:'2px 8px',borderRadius:10,background:'var(--surface1)',color:'var(--text3)'}}>{p}</span>)}
@@ -469,7 +469,7 @@ export default function PTDiary({role, myTrainer, diaryJump, onDiaryJumpHandled}
           <div>
             <div className="card" style={{padding:0,overflow:'hidden',marginBottom:12}}>
               <div style={{background:'var(--green)',padding:'14px 16px'}}>
-                <div style={{color:'rgba(255,255,255,.85)',fontSize:12,marginBottom:3}}>{selLog.selfLogged?'✏️ 회원이 직접 작성':`${selLog.cnt}번째 수업`} · {selLog.int}</div>
+                <div style={{color:'rgba(255,255,255,.85)',fontSize:12,marginBottom:3}}>{selLog.aiGenerated?'🤖 AI 추천 루틴':selLog.selfLogged?'✏️ 회원이 직접 작성':`${selLog.cnt}번째 수업`} · {selLog.int}</div>
                 <div style={{color:'#fff',fontSize:18,fontWeight:500}}>{fmtDate(selLog.date)} ({WD[selLog.date.getDay()]})</div>
                 <div style={{display:'flex',gap:6,flexWrap:'wrap',marginTop:6}}>{selLog.parts.map(p=><span key={p} style={{fontSize:11,background:'rgba(255,255,255,.25)',color:'#fff',padding:'2px 8px',borderRadius:10}}>{p}</span>)}</div>
               </div>

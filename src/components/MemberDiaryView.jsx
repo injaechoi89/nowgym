@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useSyncedState } from '../useSyncedState.js'
-import { PT_MEMBERS_INIT, EXERCISES_INIT, WORKOUT_LOGS_STORE_KEY, WORKOUT_LOGS_INIT, TRAINER_FULL_NAME, TRAINER_PROFILE_STORE_KEY, TRAINER_PROFILE_INIT, WD, fmtDate, BODY_PARTS, latestExerciseRecord, MEMBER_ROUTINES_STORE_KEY, MEMBER_ROUTINES_INIT, TODAY, toDateInput } from '../data.js'
+import { PT_MEMBERS_INIT, EXERCISES_INIT, WORKOUT_LOGS_STORE_KEY, WORKOUT_LOGS_INIT, TRAINER_FULL_NAME, TRAINER_PROFILE_STORE_KEY, TRAINER_PROFILE_INIT, WD, fmtDate, BODY_PARTS, latestExerciseRecord, TODAY, toDateInput } from '../data.js'
 import { shareKakaoText } from '../kakaoShare.js'
 import ExerciseVolumeModal from './ExerciseVolumeModal.jsx'
 import ExercisePhoto from './ExercisePhoto.jsx'
@@ -10,14 +10,14 @@ const exVolume = ex => ex.sets.reduce((a,s)=>a+(parseFloat(s.w)||0)*(parseFloat(
 const GEN_COOLDOWN_MS = 24*60*60*1000
 
 // 회원이 로그인 없이, 본인 전용 링크(토큰)로 자기 PT 운동일지 전체를 볼 수 있는 공개 화면입니다.
-// 여기서 회원이 직접 운동 기록을 남기거나(selfLogged:true, PT 횟수에는 영향 없음), AI가 그동안의
-// 기록을 참고해 오늘의 추천 루틴을 만들어주는 것도 회원이 직접 할 수 있습니다.
+// 여기서 회원이 직접 운동 기록을 남기거나(selfLogged:true, PT 횟수에는 영향 없음), "🤖 추천 루틴
+// 생성"을 누르면 AI가 그동안의 PT 기록을 참고해 오늘 날짜로 된 운동 기록을 바로 만들어주고(무게·
+// 횟수는 각 종목의 최근 실제 기록을 그대로 채움), 회원이 그 기록을 다시 열어 직접 수정할 수 있습니다.
 export default function MemberDiaryView({ token }) {
   const [members] = useSyncedState('nowgym-pt-members', PT_MEMBERS_INIT)
   const [exercises] = useSyncedState('nowgym-exercises', EXERCISES_INIT)
   const [logs, setLogs] = useSyncedState(WORKOUT_LOGS_STORE_KEY, WORKOUT_LOGS_INIT)
   const [trainerProfiles] = useSyncedState(TRAINER_PROFILE_STORE_KEY, TRAINER_PROFILE_INIT)
-  const [routines, setRoutines] = useSyncedState(MEMBER_ROUTINES_STORE_KEY, MEMBER_ROUTINES_INIT)
   const [exInfo, setExInfo] = useState(null)
   const [volEx, setVolEx] = useState(null)
   const [recKk, setRecKk] = useState(null)
@@ -29,7 +29,6 @@ export default function MemberDiaryView({ token }) {
   const [wMemo, setWMemo] = useState('')
   const [wExs, setWExs] = useState([])
   const [exModal, setExModal] = useState(false)
-  const [exModalTarget, setExModalTarget] = useState(null) // 'log' | 'routine'
   const [exPickSearch, setExPickSearch] = useState('')
   const [genLoading, setGenLoading] = useState(false)
   const member = members.find(m => m.token === token)
@@ -121,7 +120,15 @@ export default function MemberDiaryView({ token }) {
     const [py,pm,pd] = wDate.split('-').map(Number)
     const ld = new Date(py,pm-1,pd)
     const id = editingSelfLogId || 'sl'+Date.now()
-    const nl = {id, memberName:member.name, date:ld, int:wInt, parts:[...wParts], exs:wExs.map(e=>({name:e.name,memo:e.memo||'',sets:e.sets.map(s=>({...s}))})), memo:wMemo, media:[], ptSession:null, selfLogged:true}
+    // AI가 만들어준 기록을 회원이 나중에 고쳐도, "AI 추천으로 시작됐다"는 표시와 생성 시각(하루
+    // 1회 제한 판단 기준)은 그대로 남겨둡니다.
+    const original = editingSelfLogId ? myLogs.find(l=>l.id===editingSelfLogId) : null
+    const nl = {
+      id, memberName:member.name, date:ld, int:wInt, parts:[...wParts],
+      exs:wExs.map(e=>({name:e.name,memo:e.memo||'',sets:e.sets.map(s=>({...s}))})),
+      memo:wMemo, media:[], ptSession:null, selfLogged:true,
+      ...(original?.aiGenerated ? {aiGenerated:true, generatedAt:original.generatedAt} : {}),
+    }
     setLogs(l=>{
       const rest=(l[member.trainer]||[]).filter(x=>x.id!==id)
       return {...l,[member.trainer]:[...rest,nl]}
@@ -133,53 +140,16 @@ export default function MemberDiaryView({ token }) {
     setLogs(l=>({...l,[member.trainer]:(l[member.trainer]||[]).filter(x=>x.id!==log.id)}))
   }
 
-  // ── AI 추천 루틴 ──────────────────────────────────────────────────────
-  const myRoutine = routines[member.id] || null
+  // ── AI 추천 루틴(오늘 날짜로 바로 저장) ──────────────────────────────────
   const canGenerate = myLogs.length >= 3
-  const cooldownActive = !!(myRoutine?.lastGeneratedAt && (Date.now()-myRoutine.lastGeneratedAt < GEN_COOLDOWN_MS))
-  const updRoutineExSet = (ei,si,field,val) => setRoutines(r=>{
-    const rt = r[member.id]; if (!rt) return r
-    const exs = rt.exercises.map((e,i)=>i===ei?{...e,sets:e.sets.map((s,j)=>j===si?{...s,[field]:val}:s)}:e)
-    return {...r,[member.id]:{...rt,exercises:exs}}
-  })
-  const addRoutineSet = ei => setRoutines(r=>{
-    const rt = r[member.id]; if (!rt) return r
-    const exs = rt.exercises.map((e,i)=>{
-      if (i!==ei) return e
-      const last=e.sets[e.sets.length-1]
-      return {...e,sets:[...e.sets,last?{w:last.w,r:last.r,u:last.u}:{w:'',r:'',u:''}]}
-    })
-    return {...r,[member.id]:{...rt,exercises:exs}}
-  })
-  const rmRoutineSet = (ei,si) => setRoutines(r=>{
-    const rt = r[member.id]; if (!rt) return r
-    return {...r,[member.id]:{...rt,exercises:rt.exercises.map((e,i)=>i===ei?{...e,sets:e.sets.filter((_,j)=>j!==si)}:e)}}
-  })
-  const rmRoutineEx = ei => setRoutines(r=>{
-    const rt = r[member.id]; if (!rt) return r
-    return {...r,[member.id]:{...rt,exercises:rt.exercises.filter((_,i)=>i!==ei)}}
-  })
-  const toggleExForTarget = ex => {
-    if (exModalTarget==='routine') {
-      setRoutines(r=>{
-        const rt = r[member.id] || {id:'r'+Date.now(), parts:[], exercises:[], createdAt:Date.now(), lastGeneratedAt:null}
-        const idx = rt.exercises.findIndex(e=>e.name===ex.name)
-        let exs
-        if (idx>=0) exs = rt.exercises.filter((_,i)=>i!==idx)
-        else {
-          const prev = latestExerciseRecord(myLogs, ex.name)
-          exs = [...rt.exercises, {name:ex.name, memo:'', sets: prev ? prev.sets.map(s=>({...s})) : [{w:'',r:'',u:''}]}]
-        }
-        return {...r,[member.id]:{...rt,exercises:exs}}
-      })
-    } else {
-      toggleWEx(ex)
-    }
-  }
+  const lastGenerated = myLogs.find(l=>l.aiGenerated)
+  const cooldownActive = !!(lastGenerated && (Date.now()-lastGenerated.generatedAt < GEN_COOLDOWN_MS))
   const generateRoutine = async () => {
     if (!canGenerate || genLoading) return
     if (cooldownActive) { alert('루틴은 하루에 한 번만 새로 만들 수 있어요. 내일 다시 시도해주세요.'); return }
-    if (myRoutine && !window.confirm('새로 만들면 지금 루틴은 덮어써요. 계속할까요?')) return
+    const todayKey = toDateInput(TODAY)
+    const existingToday = myLogs.find(l=>l.selfLogged && toDateInput(l.date)===todayKey)
+    if (existingToday && !window.confirm('오늘 날짜로 된 기록이 이미 있어요. 새로 만들면 덮어써요. 계속할까요?')) return
     setGenLoading(true)
     try {
       const history = myLogs.slice(0,30).map(l=>({date:fmtDate(l.date), parts:l.parts, exercises:l.exs.map(e=>e.name)}))
@@ -196,7 +166,17 @@ export default function MemberDiaryView({ token }) {
         const sets = Array.from({length:n},(_,i)=> prev?.sets[i] ? {...prev.sets[i]} : (prev?.sets.length ? {...prev.sets[prev.sets.length-1]} : {w:'',r:'',u:''}))
         return {name:p.name, memo:'', sets}
       })
-      setRoutines(r0=>({...r0, [member.id]: {id:'r'+Date.now(), parts: Array.isArray(data.parts)?data.parts:[], exercises: builtExercises, createdAt: r0[member.id]?.createdAt || Date.now(), lastGeneratedAt: Date.now()}}))
+      const id = existingToday ? existingToday.id : 'ai'+Date.now()
+      const nl = {
+        id, memberName:member.name, date:TODAY, int:'💪 보통',
+        parts: Array.isArray(data.parts)?data.parts:[],
+        exs: builtExercises, memo:'', media:[], ptSession:null,
+        selfLogged:true, aiGenerated:true, generatedAt:Date.now(),
+      }
+      setLogs(l=>{
+        const rest=(l[member.trainer]||[]).filter(x=>x.id!==id)
+        return {...l,[member.trainer]:[...rest,nl]}
+      })
     } catch (err) {
       alert(err.message || '루틴 생성에 실패했어요.')
     } finally {
@@ -255,40 +235,7 @@ export default function MemberDiaryView({ token }) {
           </div>
           {!canGenerate && <div style={{fontSize:11,color:'var(--text3)',marginTop:8}}>운동 기록이 3개 이상 쌓이면 AI 추천 루틴을 만들 수 있어요.</div>}
           {canGenerate && cooldownActive && <div style={{fontSize:11,color:'var(--text3)',marginTop:8}}>루틴은 하루에 한 번만 새로 만들 수 있어요.</div>}
-          {myRoutine && (
-            <div style={{marginTop:12}}>
-              {myRoutine.parts?.length>0 && (
-                <div style={{display:'flex',gap:6,flexWrap:'wrap',marginBottom:10}}>
-                  {myRoutine.parts.map(p=><span key={p} style={{fontSize:11,padding:'2px 8px',borderRadius:10,background:'var(--surface1)',color:'var(--text3)'}}>{p}</span>)}
-                </div>
-              )}
-              {myRoutine.exercises.map((ex,ei)=>(
-                <div key={ei} style={{border:'0.5px solid var(--border)',borderRadius:'var(--radius)',padding:10,marginBottom:8}}>
-                  <div style={{display:'flex',justifyContent:'space-between',alignItems:'center',marginBottom:6}}>
-                    <span style={{fontSize:13,fontWeight:500}}>🏋️ {ex.name}</span>
-                    <button style={{background:'transparent',border:'none',color:'var(--text3)',cursor:'pointer',fontSize:14}} onClick={()=>rmRoutineEx(ei)}>✕</button>
-                  </div>
-                  <div style={{display:'grid',gridTemplateColumns:'20px minmax(0,1fr) minmax(0,1fr) minmax(0,1fr) 18px',gap:4,marginBottom:4}}>
-                    {['세트','무게','횟수','단위',''].map((h,i)=><div key={i} style={{fontSize:10,color:'var(--text3)',textAlign:'center'}}>{h}</div>)}
-                  </div>
-                  {ex.sets.map((s,si)=>(
-                    <div key={si} style={{display:'grid',gridTemplateColumns:'20px minmax(0,1fr) minmax(0,1fr) minmax(0,1fr) 18px',gap:4,marginBottom:4,alignItems:'center'}}>
-                      <div style={{fontSize:11,color:'var(--text3)',textAlign:'center'}}>{si+1}</div>
-                      <input type="number" value={s.w} onChange={e=>updRoutineExSet(ei,si,'w',e.target.value)} placeholder="0" style={{textAlign:'center',fontSize:12,padding:'4px 2px'}}/>
-                      <input type="number" value={s.r} onChange={e=>updRoutineExSet(ei,si,'r',e.target.value)} placeholder="0" style={{textAlign:'center',fontSize:12,padding:'4px 2px'}}/>
-                      <select value={s.u} onChange={e=>updRoutineExSet(ei,si,'u',e.target.value)} style={{fontSize:11,padding:'4px 2px'}}>
-                        <option value="">회</option><option value="초">초</option><option value="분">분</option>
-                      </select>
-                      <button style={{background:'transparent',border:'none',color:'var(--text3)',cursor:'pointer',fontSize:12}} onClick={()=>rmRoutineSet(ei,si)}>✕</button>
-                    </div>
-                  ))}
-                  <button style={{width:'100%',padding:'4px',border:'0.5px dashed var(--border)',background:'transparent',borderRadius:'var(--radius)',fontSize:11,color:'var(--text3)',cursor:'pointer',marginTop:4}} onClick={()=>addRoutineSet(ei)}>+ 세트 추가</button>
-                </div>
-              ))}
-              <button className="btn btn-outline" style={{width:'100%'}} onClick={()=>{setExModalTarget('routine');setExPickSearch('');setExModal(true)}}>+ 종목 추가</button>
-              <div style={{fontSize:11,color:'var(--text3)',textAlign:'center',marginTop:8}}>수정하면 바로 저장돼요</div>
-            </div>
-          )}
+          {canGenerate && !cooldownActive && <div style={{fontSize:11,color:'var(--text3)',marginTop:8}}>오늘 날짜로 된 운동 기록을 바로 만들어줘요. 아래 목록에서 다시 열어 수정할 수 있어요.</div>}
         </div>
         {myLogs.length===0 && <div style={{textAlign:'center',padding:'3rem 1rem',color:'var(--text3)'}}>아직 기록된 운동일지가 없어요.</div>}
         {myLogs.map(l => (
@@ -296,7 +243,7 @@ export default function MemberDiaryView({ token }) {
             <div style={{display:'flex',justifyContent:'space-between',alignItems:'center',marginBottom:8,flexWrap:'wrap',gap:6}}>
               <span style={{fontSize:14,fontWeight:600}}>{fmtDate(l.date)} ({WD[l.date.getDay()]})</span>
               <div style={{display:'flex',gap:6,alignItems:'center'}}>
-                {l.selfLogged && <span className="badge badge-o">✏️ 내가 작성</span>}
+                {l.aiGenerated ? <span className="badge badge-o">🤖 AI 추천</span> : l.selfLogged && <span className="badge badge-o">✏️ 내가 작성</span>}
                 <span className="badge badge-g">컨디션 · {l.int}</span>
               </div>
             </div>
@@ -376,7 +323,7 @@ export default function MemberDiaryView({ token }) {
                 </div>
               </div>
             ))}
-            <button className="btn btn-outline" style={{width:'100%',marginBottom:10}} onClick={()=>{setExModalTarget('log');setExPickSearch('');setExModal(true)}}>+ 종목 추가</button>
+            <button className="btn btn-outline" style={{width:'100%',marginBottom:10}} onClick={()=>{setExPickSearch('');setExModal(true)}}>+ 종목 추가</button>
             <label style={{fontSize:12,color:'var(--text3)',display:'block',marginBottom:6}}>메모</label>
             <textarea value={wMemo} onChange={e=>setWMemo(e.target.value)} rows={3} placeholder="오늘 느낀 점 등" style={{width:'100%',marginBottom:12,boxSizing:'border-box'}}/>
             <div style={{display:'flex',gap:8}}>
@@ -405,7 +352,7 @@ export default function MemberDiaryView({ token }) {
                   .filter(([,exs])=>exs.length>0)
               )
               if(q&&Object.keys(filtered).length===0) return <div style={{textAlign:'center',padding:'1.5rem',color:'var(--text3)',fontSize:13}}>검색 결과가 없어요.</div>
-              const selectedSet = exModalTarget==='routine' ? new Set((myRoutine?.exercises||[]).map(e=>e.name)) : new Set(wExs.map(e=>e.name))
+              const selectedSet = new Set(wExs.map(e=>e.name))
               return Object.entries(filtered).map(([cat,exs])=>(
               <div key={cat} style={{marginBottom:12}}>
                 <div style={{fontSize:12,fontWeight:500,color:'var(--text3)',marginBottom:6}}>{cat}</div>
@@ -414,7 +361,7 @@ export default function MemberDiaryView({ token }) {
                     const selected=selectedSet.has(ex.name)
                     return (
                       <div key={ex.id} style={{display:'flex',alignItems:'center',border:'1.5px solid '+(selected?'var(--green)':'var(--border)'),borderRadius:20,background:selected?'var(--green-light)':'var(--surface1)'}}>
-                        <button style={{display:'flex',alignItems:'center',gap:6,padding:'6px 8px 6px 14px',border:'none',background:'transparent',borderRadius:20,fontSize:13,cursor:'pointer',color:selected?'var(--green-dark)':'var(--text)',fontWeight:selected?600:400}} onClick={()=>toggleExForTarget(ex)}>
+                        <button style={{display:'flex',alignItems:'center',gap:6,padding:'6px 8px 6px 14px',border:'none',background:'transparent',borderRadius:20,fontSize:13,cursor:'pointer',color:selected?'var(--green-dark)':'var(--text)',fontWeight:selected?600:400}} onClick={()=>toggleWEx(ex)}>
                           {selected?'✓ ':''}
                           {ex.hasPhoto&&<ExercisePhoto exerciseId={ex.id} style={{width:20,height:20,borderRadius:4,objectFit:'cover'}}/>}
                           {ex.name}
