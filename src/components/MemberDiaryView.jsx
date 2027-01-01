@@ -157,7 +157,19 @@ export default function MemberDiaryView({ token }) {
       // 종목은 애초에 추천 대상이 될 수 없게 합니다(무게·횟수를 과거 기록 그대로 채우는 전제와도 맞음).
       const doneNames = new Set(myLogs.flatMap(l=>l.exs.map(e=>e.name)))
       const exerciseCatalog = exercises.filter(e=>doneNames.has(e.name)).map(e=>({name:e.name, category:e.category}))
-      const r = await fetch('/api/generate-routine', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({memberName:member.name, trainer:member.trainer, history, exerciseCatalog})})
+      // "뜸한 부위"를 AI가 기록 더미에서 추측하게 두지 않고, 부위별로 마지막으로 한 지 며칠
+      // 지났는지 직접 계산해서 넘겨줍니다(myLogs가 최신순 정렬이라 각 부위의 첫 등장이 최근 기록).
+      const todayMid = new Date(TODAY.getFullYear(), TODAY.getMonth(), TODAY.getDate())
+      const partsLastDone = {}
+      for (const l of myLogs) {
+        for (const p of l.parts) {
+          if (!(p in partsLastDone)) partsLastDone[p] = l.date
+        }
+      }
+      const partsSinceLastTrained = Object.entries(partsLastDone).map(([part, d]) => ({
+        part, daysAgo: Math.round((todayMid - new Date(d.getFullYear(),d.getMonth(),d.getDate())) / 86400000),
+      }))
+      const r = await fetch('/api/generate-routine', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({memberName:member.name, trainer:member.trainer, goal:member.goal, history, exerciseCatalog, partsSinceLastTrained})})
       const data = await r.json()
       if (!r.ok) throw new Error(data.error || 'AI 호출에 실패했어요.')
       const validNames = new Set(exercises.map(e=>e.name))

@@ -6,7 +6,7 @@
 export default async function handler(req, res) {
   if (req.method !== 'POST') return res.status(405).json({ error: 'method not allowed' })
   try {
-    const { memberName, trainer, history, exerciseCatalog } = req.body || {}
+    const { memberName, trainer, goal, history, exerciseCatalog, partsSinceLastTrained } = req.body || {}
     if (!memberName || !Array.isArray(history) || !Array.isArray(exerciseCatalog) || !exerciseCatalog.length) {
       return res.status(400).json({ error: 'memberName, history, exerciseCatalog required' })
     }
@@ -18,16 +18,24 @@ export default async function handler(req, res) {
 
     const catalogText = exerciseCatalog.map(e => `- ${e.name} (${e.category})`).join('\n')
     const historyText = history.map(h => `- ${h.date} [${(h.parts||[]).join(', ')||'-'}]: ${(h.exercises||[]).join(', ')}`).join('\n')
+    // 부위별로 마지막으로 한 지 며칠 지났는지는 AI가 기록 더미에서 추측하게 두지 않고 서버가
+    // 직접 계산해 보내줍니다 - 이게 "뜸한 부위"를 정확히 잡아내는 핵심 기준입니다.
+    const partsText = (Array.isArray(partsSinceLastTrained) ? partsSinceLastTrained : [])
+      .slice().sort((a,b) => b.daysAgo - a.daysAgo)
+      .map(p => `- ${p.part}: ${p.daysAgo}일 전`).join('\n')
 
-    const prompt = `당신은 피트니스 센터의 PT 트레이너입니다. 아래는 회원 "${memberName}"님의 최근 운동 기록입니다(담당 트레이너: ${trainer || '-'}).
+    const prompt = `당신은 피트니스 센터의 PT 트레이너입니다. 아래는 회원 "${memberName}"님의 최근 운동 기록입니다(담당 트레이너: ${trainer || '-'}${goal ? `, 운동 목표: ${goal}` : ''}).
 
 [최근 운동 기록]
 ${historyText || '(기록 없음)'}
 
+[부위별 마지막으로 훈련한 지 며칠 지났는지 - 숫자가 클수록 오래 쉰 부위입니다]
+${partsText || '(계산된 기록 없음)'}
+
 [선택 가능한 운동 종목 목록 - 이 회원이 과거에 실제로 해본 종목만 들어있습니다. 반드시 이 목록에 있는 이름을 정확히 그대로만 사용하고, 목록에 없는 종목은 절대 포함하지 마세요]
 ${catalogText}
 
-이 회원의 최근 운동 패턴(자주 하는 부위, 종목)을 참고해서 오늘 하면 좋을 운동 루틴을, 반드시 위 목록 안에서만 골라 짜주세요. 최근에 너무 뜸했던 부위가 있다면 그 부위에 해당하는 목록 내 종목 위주로 균형있게 섞어주세요. 종목 수는 4~6개로 하되, 목록에 있는 종목 수가 그보다 적으면 있는 만큼만 고르세요. 각 종목의 세트 수는 2~5 사이로 정하세요. 무게나 횟수는 정하지 마세요(이건 따로 처리합니다).
+위 "부위별 마지막 훈련 경과일" 숫자를 핵심 기준으로 삼아, 오래 쉰 부위를 우선적으로 포함하는 오늘의 운동 루틴을 반드시 위 종목 목록 안에서만 골라 짜주세요.${goal ? ` 회원의 운동 목표("${goal}")도 부위 배분에 가볍게 참고하되, 위 우선순위 기준을 깨지는 마세요.` : ''} 종목 수는 4~6개로 하되, 목록에 있는 종목 수가 그보다 적으면 있는 만큼만 고르세요. 각 종목의 세트 수는 2~5 사이로 정하세요. 무게나 횟수는 정하지 마세요(이건 따로 처리합니다).
 
 아래 JSON 형식으로만 답하세요. 다른 설명이나 마크다운 없이 순수 JSON 객체 하나만 출력하세요:
 {"parts": ["부위1","부위2"], "exercises": [{"name":"종목명","sets":4}]}`
