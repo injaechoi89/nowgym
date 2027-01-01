@@ -1,6 +1,6 @@
 import {useState} from 'react'
 import {useSyncedState} from '../useSyncedState.js'
-import {TODAY,ML,WD,TRAINERS,VAC_DATA,VAC_LEGACY_NOTE,isVacNote,vacationEntriesInYear,HOL_RECORDS_INIT,VACATION_QUOTA_INIT,VACATION_REQUESTS_STORE_KEY,VACATION_REQUESTS_INIT,datesBetween,formatVacPeriod,fmt,fmtDate,fmtDateShort,toDateInput,isPast,extendExpiryForVacationDays,previewVacationAffectedMembers,PT_MEMBERS_INIT,PT_DATA} from '../data.js'
+import {TODAY,ML,WD,TRAINERS,VAC_DATA,VAC_LEGACY_NOTE,isVacNote,vacationEntriesInYear,HOL_RECORDS_INIT,VACATION_QUOTA_INIT,VACATION_REQUESTS_STORE_KEY,VACATION_REQUESTS_INIT,datesBetween,formatVacPeriod,fmt,fmtDate,fmtDateShort,toDateInput,isPast,extendExpiryForVacationDays,revertExpiryForVacationDay,previewVacationAffectedMembers,PT_MEMBERS_INIT,PT_DATA} from '../data.js'
 import {HOL_TYPES,HOL_TYPE_COLOR,holidayBonusAmount,recordBonusAmount,holidayLabel} from '../holSettings.js'
 const holAmt = holidayBonusAmount
 const holLbl = holidayLabel
@@ -151,7 +151,15 @@ export default function Schedule({role, myTrainer}) {
                           if(used+upcoming>=quota){alert(`휴가는 연간 ${quota}일까지만 사용할 수 있어요.`);return}
                           setVacData(v=>({...v,[effectiveTrainer]:[...v[effectiveTrainer],k]}))
                         }
-                        else if(isVac&&!past){setVacData(v=>({...v,[effectiveTrainer]:v[effectiveTrainer].filter(x=>x!==k)}))}
+                        else if(isVac&&!past){
+                          const nextForTrainer = vacData[effectiveTrainer].filter(x=>x!==k)
+                          setVacData(v=>({...v,[effectiveTrainer]:nextForTrainer}))
+                          const { members: nextMembers, reverted } = revertExpiryForVacationDay(effectiveTrainer, k, nextForTrainer, members)
+                          if (reverted.length) {
+                            setMembers(nextMembers)
+                            alert(`휴가 취소로 ${[...new Set(reverted.map(r=>r.name))].join(', ')}님의 PT 만료일 연장이 취소됐어요.`)
+                          }
+                        }
                       }}>
                       <div className={`cdn${dw===0?' s':dw===6?' sa':''}`}>{d}</div>
                       {onVacAll.length>0&&(

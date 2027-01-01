@@ -284,6 +284,45 @@ export function extendExpiryForVacationDays(trainer, dateKeys, members, ptData) 
   return { members: next, extended }
 }
 
+// 승인된 휴가 날짜를 캘린더에서 취소(삭제)하면, 그 날짜가 속한 주차에 더 이상 겹치는
+// 휴가가 남아있지 않을 경우 그 주차로 인해 연장됐던 PT 만료일을 원래대로 되돌립니다.
+// (같은 주차에 다른 휴가 날짜가 남아있으면 여전히 연장 사유가 유효하므로 되돌리지 않습니다.)
+export function revertExpiryForVacationDay(trainer, removedDateKey, remainingVacDateKeys, members) {
+  const weekKey = mondayKeyOfDateKey(removedDateKey)
+  const stillCovered = remainingVacDateKeys.some(k => !isVacNote(k) && mondayKeyOfDateKey(k) === weekKey)
+  if (stillCovered) return { members, reverted: [] }
+
+  const reverted = []
+  const matches = h => h.trainer === trainer && mondayKeyOfDateKey(h.date) === weekKey
+  const next = members.map(mem => {
+    if (mem.contracts && mem.contracts.length) {
+      let touchedLast = false
+      const newContracts = mem.contracts.map((c, i) => {
+        if (!c.extensionHistory || !c.extensionHistory.length) return c
+        const keep = c.extensionHistory.filter(h => !matches(h))
+        const removedCount = c.extensionHistory.length - keep.length
+        if (!removedCount) return c
+        const newExpire = new Date(asDate(c.expire)); newExpire.setDate(newExpire.getDate() - 7*removedCount)
+        if (i === mem.contracts.length-1) touchedLast = true
+        reverted.push({name:mem.name})
+        return {...c, expire:newExpire, extensionHistory:keep}
+      })
+      if (newContracts === mem.contracts || newContracts.every((c,i)=>c===mem.contracts[i])) return mem
+      return touchedLast ? {...mem, contracts:newContracts, expire:newContracts[newContracts.length-1].expire} : {...mem, contracts:newContracts}
+    }
+    if (mem.extensionHistory && mem.extensionHistory.length) {
+      const keep = mem.extensionHistory.filter(h => !matches(h))
+      const removedCount = mem.extensionHistory.length - keep.length
+      if (!removedCount) return mem
+      const newExpire = new Date(asDate(mem.expire)); newExpire.setDate(newExpire.getDate() - 7*removedCount)
+      reverted.push({name:mem.name})
+      return {...mem, expire:newExpire, extensionHistory:keep}
+    }
+    return mem
+  })
+  return { members: next, reverted }
+}
+
 // 휴가 신청 화면에서, 신청하려는 기간에 실제 PT 예약이 잡혀있어 만료일 연장 대상이 될
 // 회원 이름과 날짜를 미리 보여주기 위한 함수입니다(실제 연장은 승인 시점에만 일어남).
 export function previewVacationAffectedMembers(trainer, dateKeys, ptData) {

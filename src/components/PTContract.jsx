@@ -248,7 +248,7 @@ export default function PTContract({role, myTrainer, contractJump, onContractJum
               {form.extensionHistory?.length>0 && (
                 <div style={{fontSize:11,color:'var(--text3)',margin:'2px 0 6px',lineHeight:1.6}}>
                   {form.extensionHistory.map((h,i)=>(
-                    <div key={i}>🌴 {fmtDate(h.extendedAt)}에 {h.trainer} 트레이너 휴가로 {h.days}일 연장됨 ({fmtDateShort(h.date)} 수업)</div>
+                    <div key={i}>🌴 {fmtDate(h.extendedAt)}에 {h.trainer} 트레이너의 휴가 신청으로 {h.days}일 연장됨 ({fmtDateShort(h.date)} 수업)</div>
                   ))}
                 </div>
               )}
@@ -299,7 +299,7 @@ export default function PTContract({role, myTrainer, contractJump, onContractJum
                       {c.extensionHistory?.length>0 && (
                         <div style={{fontSize:11,color:'var(--text3)',margin:'2px 0 8px',lineHeight:1.6}}>
                           {c.extensionHistory.map((h,i)=>(
-                            <div key={i}>🌴 {fmtDate(h.extendedAt)}에 {h.trainer} 트레이너 휴가로 {h.days}일 연장됨 ({fmtDateShort(h.date)} 수업)</div>
+                            <div key={i}>🌴 {fmtDate(h.extendedAt)}에 {h.trainer} 트레이너의 휴가 신청으로 {h.days}일 연장됨 ({fmtDateShort(h.date)} 수업)</div>
                           ))}
                         </div>
                       )}
