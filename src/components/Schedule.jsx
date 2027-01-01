@@ -1,6 +1,6 @@
 import {useState} from 'react'
 import {useSyncedState} from '../useSyncedState.js'
-import {TODAY,ML,WD,TRAINERS,VAC_DATA,VAC_LEGACY_NOTE,isVacNote,vacationEntriesInYear,HOL_RECORDS_INIT,VACATION_QUOTA_INIT,VACATION_REQUESTS_STORE_KEY,VACATION_REQUESTS_INIT,datesBetween,formatVacPeriod,fmt,fmtDate,toDateInput,isPast} from '../data.js'
+import {TODAY,ML,WD,TRAINERS,VAC_DATA,VAC_LEGACY_NOTE,isVacNote,vacationEntriesInYear,HOL_RECORDS_INIT,VACATION_QUOTA_INIT,VACATION_REQUESTS_STORE_KEY,VACATION_REQUESTS_INIT,datesBetween,formatVacPeriod,fmt,fmtDate,toDateInput,isPast,extendExpiryForVacationDays,PT_MEMBERS_INIT,PT_DATA} from '../data.js'
 import {HOL_TYPES,HOL_TYPE_COLOR,holidayBonusAmount,recordBonusAmount,holidayLabel} from '../holSettings.js'
 const holAmt = holidayBonusAmount
 const holLbl = holidayLabel
@@ -17,6 +17,8 @@ export default function Schedule({role, myTrainer}) {
   const [vacData, setVacData] = useSyncedState('nowgym-vacations', VAC_DATA)
   const [vacQuota] = useSyncedState('nowgym-vacation-quota', VACATION_QUOTA_INIT)
   const [vacRequests, setVacRequests] = useSyncedState(VACATION_REQUESTS_STORE_KEY, VACATION_REQUESTS_INIT)
+  const [members, setMembers] = useSyncedState('nowgym-pt-members', PT_MEMBERS_INIT)
+  const [ptData] = useSyncedState('nowgym-pt-schedule', PT_DATA)
   const [reqForm, setReqForm] = useState(null)
   const [holRecs, setHolRecs] = useSyncedState('nowgym-holiday-work', HOL_RECORDS_INIT)
   const [holModal, setHolModal] = useState(null)
@@ -57,6 +59,11 @@ export default function Schedule({role, myTrainer}) {
     const keys = datesBetween(req.start, req.end)
     setVacData(v=>({...v, [req.trainer]: [...new Set([...(v[req.trainer]||[]), ...keys])]}))
     setVacRequests(list=>list.map(r=>r.id===req.id?{...r,status:'approved',decidedAt:Date.now()}:r))
+    const { members: nextMembers, extended } = extendExpiryForVacationDays(req.trainer, keys, members, ptData)
+    if (extended.length) {
+      setMembers(nextMembers)
+      alert(`${req.trainer} 트레이너 휴가로 인해 ${[...new Set(extended.map(e=>e.name))].join(', ')}님의 PT 만료일이 자동 연장됐어요.`)
+    }
     notifyDecision(req, true)
   }
   const rejectRequest = (req) => {

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { TRAINERS, TODAY, PT_MEMBERS_INIT, PT_DATA, HOL_RECORDS_INIT, SALARY_POLICY_INIT, PT_INSEN_POLICY_INIT, VAC_DATA, VACATION_QUOTA_INIT, VACATION_REQUESTS_STORE_KEY, VACATION_REQUESTS_INIT, datesBetween, formatVacPeriod, WORKOUT_LOGS_STORE_KEY, WORKOUT_LOGS_INIT, fmt, fmtM, fmtDate, ML, ptInsenFor, ptInsenPolicyFor, calcTrainerSalaryForMonth, addWeeks, genToken } from '../data.js'
+import { TRAINERS, TODAY, PT_MEMBERS_INIT, PT_DATA, HOL_RECORDS_INIT, SALARY_POLICY_INIT, PT_INSEN_POLICY_INIT, VAC_DATA, VACATION_QUOTA_INIT, VACATION_REQUESTS_STORE_KEY, VACATION_REQUESTS_INIT, datesBetween, formatVacPeriod, WORKOUT_LOGS_STORE_KEY, WORKOUT_LOGS_INIT, fmt, fmtM, fmtDate, ML, ptInsenFor, ptInsenPolicyFor, calcTrainerSalaryForMonth, addWeeks, genToken, extendExpiryForVacationDays } from '../data.js'
 import { SALES_MONTH_KEYS } from '../salesData.js'
 import { useLiveSales } from '../useLiveSales.js'
 import { useSyncedState } from '../useSyncedState.js'
@@ -58,6 +58,11 @@ export default function Home({role, myTrainer, onNavigate, onOpenTodayTask, onOp
     const keys = datesBetween(req.start, req.end)
     setVacData(v=>({...v, [req.trainer]: [...new Set([...(v[req.trainer]||[]), ...keys])]}))
     setVacRequests(list=>list.map(r=>r.id===req.id?{...r,status:'approved',decidedAt:Date.now()}:r))
+    const { members: nextMembers, extended } = extendExpiryForVacationDays(req.trainer, keys, members, ptData)
+    if (extended.length) {
+      setMembers(nextMembers)
+      alert(`${req.trainer} 트레이너 휴가로 인해 ${[...new Set(extended.map(e=>e.name))].join(', ')}님의 PT 만료일이 자동 연장됐어요.`)
+    }
     notifyVacDecision(req, true)
   }
   const rejectVacRequest = (req) => {

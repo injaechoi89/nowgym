@@ -224,6 +224,39 @@ export function addWeeks(d,w){const r=asDate(d);const r2=new Date(r);r2.setDate(
 export function isPast(d){return d<new Date(TODAY.getFullYear(),TODAY.getMonth(),TODAY.getDate());}
 export function isHoliday(y,m,d){const dw=new Date(y,m-1,d).getDay();const ph=PH.has(y+'-'+m+'-'+d);return{isSat:dw===6,isSun:dw===0,isPh:ph,isH:dw===0||dw===6||ph};}
 
+// 트레이너의 휴가가 승인되면, 그 휴가 기간 중 실제로 그 트레이너와 PT 예약이 잡혀있던
+// 회원(개인 일정 제외)의 계약 만료일을 놓친 날짜 수만큼 1주일씩 자동으로 연장합니다.
+// 예약에 contractId가 있으면 그 계약을, 없으면(레거시) 회원의 현재 만료일 자체를 늘립니다.
+export function extendExpiryForVacationDays(trainer, dateKeys, members, ptData) {
+  const dateKeySet = new Set(dateKeys)
+  const pts = (ptData[trainer] || []).filter(p => p.type !== 'personal' && dateKeySet.has(p.dateKey))
+  if (!pts.length) return { members, extended: [] }
+  const extended = []
+  let next = members
+  for (const p of pts) {
+    const idx = next.findIndex(m => m.name === p.m)
+    if (idx < 0) continue
+    const mem = next[idx]
+    const contracts = mem.contracts && mem.contracts.length ? mem.contracts : null
+    const cIdx = contracts ? contracts.findIndex(c => c.id === p.contractId) : -1
+    if (contracts && cIdx >= 0) {
+      const c = contracts[cIdx]
+      const curExpire = c.expire ? asDate(c.expire) : addWeeks(c.start, c.product.weeks)
+      const newExpire = new Date(curExpire); newExpire.setDate(newExpire.getDate()+7)
+      const newContracts = contracts.map((x,i) => i===cIdx ? {...x, expire:newExpire} : x)
+      const isLatest = cIdx === contracts.length-1
+      next = next.map((m,i) => i===idx ? {...m, contracts:newContracts, ...(isLatest?{expire:newExpire}:{})} : m)
+      extended.push({name:mem.name, date:p.dateKey, newExpire})
+    } else {
+      const curExpire = mem.expire ? asDate(mem.expire) : addWeeks(mem.start, mem.product.weeks)
+      const newExpire = new Date(curExpire); newExpire.setDate(newExpire.getDate()+7)
+      next = next.map((m,i) => i===idx ? {...m, expire:newExpire} : m)
+      extended.push({name:mem.name, date:p.dateKey, newExpire})
+    }
+  }
+  return { members: next, extended }
+}
+
 // 특정 날짜 대신 "관리시스템 사용 전에 이미 썼다"는 걸 개수로만 기록하는 휴가 항목입니다.
 // 'note:' 접두사로 시작하는 문자열이면 날짜가 아니라 이 기록이고, 휴가 내역에는 VAC_LEGACY_NOTE
 // 문구로 표시되며 항상 "사용완료"로 집계됩니다.
