@@ -69,6 +69,13 @@ export default function ContractInfoView({ token, contractId }) {
                 <div key={oc.id} className="card" style={{marginBottom:8,opacity:.85}}>
                   <div className="rrow"><span className="rl">상품</span><span className="rv">{oc.product.name}</span></div>
                   <div className="rrow"><span className="rl">기간</span><span className="rv">{fmtDate(oc.start)} ~ {fmtDate(ocExpire)}</span></div>
+                  {oc.extensionHistory?.length>0 && (
+                    <div style={{fontSize:11,color:'var(--text3)',margin:'2px 0 6px',lineHeight:1.6}}>
+                      {oc.extensionHistory.map((h,i)=>(
+                        <div key={i}>🌴 트레이너의 휴가({fmtDateShort(h.date)})로 수업이 {h.days}일 연장됐어요.</div>
+                      ))}
+                    </div>
+                  )}
                   <div className="rrow"><span className="rl">등록 구분</span><span className="rv">{oc.regType}</span></div>
                   <div className="rrow"><span className="rl">결제액</span><span className="rv">{fmt(oc.actual)}</span></div>
                 </div>
