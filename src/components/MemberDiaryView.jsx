@@ -153,7 +153,10 @@ export default function MemberDiaryView({ token }) {
     setGenLoading(true)
     try {
       const history = myLogs.slice(0,30).map(l=>({date:fmtDate(l.date), parts:l.parts, exercises:l.exs.map(e=>e.name)}))
-      const exerciseCatalog = exercises.map(e=>({name:e.name, category:e.category}))
+      // AI에게 고를 수 있는 종목을 이 회원이 실제로 해본 적 있는 것만 넘겨서, 한 번도 안 해본
+      // 종목은 애초에 추천 대상이 될 수 없게 합니다(무게·횟수를 과거 기록 그대로 채우는 전제와도 맞음).
+      const doneNames = new Set(myLogs.flatMap(l=>l.exs.map(e=>e.name)))
+      const exerciseCatalog = exercises.filter(e=>doneNames.has(e.name)).map(e=>({name:e.name, category:e.category}))
       const r = await fetch('/api/generate-routine', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({memberName:member.name, trainer:member.trainer, history, exerciseCatalog})})
       const data = await r.json()
       if (!r.ok) throw new Error(data.error || 'AI 호출에 실패했어요.')
