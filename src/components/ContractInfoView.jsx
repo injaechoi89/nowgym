@@ -46,7 +46,7 @@ export default function ContractInfoView({ token, contractId }) {
             {c.extensionHistory?.length>0 && (
               <div style={{fontSize:11,color:'var(--text3)',margin:'2px 0 8px',lineHeight:1.6}}>
                 {c.extensionHistory.map((h,i)=>(
-                  <div key={i}>🌴 트레이너 휴가로 {fmtDateShort(h.date)} 수업이 {h.days}일 연장됐어요.</div>
+                  <div key={i}>🌴 트레이너의 휴가({fmtDateShort(h.date)})로 수업이 {h.days}일 연장됐어요.</div>
                 ))}
               </div>
             )}
