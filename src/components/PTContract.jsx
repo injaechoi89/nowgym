@@ -17,6 +17,7 @@ export default function PTContract({role, myTrainer, contractJump, onContractJum
   const parseDateInput=s=>{const p=s.split('-');return new Date(+p[0],+p[1]-1,+p[2])}
   const defaultsFor=(startStr,prod)=>({expire:toDateInput(addWeeks(parseDateInput(startStr),prod.weeks)),count:prod.count})
   const [form,setForm]=useState({name:'',phone:'',birth:'',gender:'남',trainer:'인재',goal:'',regType:'신규',payMethod:'카드',start:toDateInput(TODAY),actual:'',staff:'인재',productId:'f10',expire:toDateInput(addWeeks(TODAY,PRODUCTS_INIT.find(p=>p.id==='f10').weeks)),count:PRODUCTS_INIT.find(p=>p.id==='f10').count,remaining:PRODUCTS_INIT.find(p=>p.id==='f10').count})
+  const [surveyAnswers,setSurveyAnswers]=useState(null)
   const [kkModal,setKkModal]=useState(null)
   const [search,setSearch]=useState('')
   const selProd=products.find(p=>p.id===form.productId)||products[3]||products[0]
@@ -33,12 +34,12 @@ export default function PTContract({role, myTrainer, contractJump, onContractJum
     const start=toDateInput(TODAY)
     const prod=products.find(p=>p.id==='f10')||products[3]||products[0]
     setForm({name:'',phone:'',birth:'',gender:'남',trainer:isOwner?'인재':myTrainer,goal:'',regType:'신규',source:'센터배정',payMethod:'카드',start,actual:'',staff:isOwner?'인재':myTrainer,productId:prod.id,...defaultsFor(start,prod),remaining:prod.count})
-    setCur(null);setRenewMode(false);setEditContractId(null);setView('form')
+    setCur(null);setRenewMode(false);setEditContractId(null);setSurveyAnswers(null);setView('form')
   }
   const openRenew=m=>{
     const start=toDateInput(TODAY)
     setForm({name:m.name,phone:m.phone,birth:m.birth,gender:m.gender,trainer:m.trainer,goal:m.goal||'',regType:'재등록',source:'',payMethod:m.payMethod,start,actual:'',staff:m.staff,productId:m.product.id,...defaultsFor(start,m.product),remaining:m.product.count})
-    setCur(m);setRenewMode(true);setEditContractId(null);setView('form')
+    setCur(m);setRenewMode(true);setEditContractId(null);setSurveyAnswers(null);setView('form')
   }
   const openEditContract=(m,c)=>{
     const start=toDateInput(c.start)
@@ -46,7 +47,7 @@ export default function PTContract({role, myTrainer, contractJump, onContractJum
     setForm({name:m.name,phone:m.phone,birth:m.birth,gender:m.gender,trainer:m.trainer,goal:m.goal||'',regType:c.regType,source:c.source||'센터배정',payMethod:c.payMethod,start,actual:c.actual,staff:c.staff,productId:c.product.id,
       expire:c.expire?toDateInput(c.expire):toDateInput(addWeeks(c.start,c.product.weeks)),
       count:cTotal,remaining:Math.max(0,cTotal-(c.startOffset||0)),extensionHistory:c.extensionHistory||[]})
-    setCur(m);setRenewMode(false);setEditContractId(c.id);setView('form')
+    setCur(m);setRenewMode(false);setEditContractId(c.id);setSurveyAnswers(null);setView('form')
   }
   useEffect(()=>{
     if(contractJump==null)return
@@ -63,7 +64,7 @@ export default function PTContract({role, myTrainer, contractJump, onContractJum
     const prod=products.find(p=>p.id==='f10')||products[3]||products[0]
     const trainer=contractPrefill.trainer||(isOwner?'인재':myTrainer)
     setForm({name:contractPrefill.name||'',phone:contractPrefill.phone||'',birth:'',gender:'남',trainer,goal:contractPrefill.goal||'',regType:'신규',source:'센터배정',payMethod:'카드',start,actual:'',staff:trainer,productId:prod.id,...defaultsFor(start,prod),remaining:prod.count})
-    setCur(null);setRenewMode(false);setEditContractId(null);setView('form')
+    setCur(null);setRenewMode(false);setEditContractId(null);setSurveyAnswers(contractPrefill.answers&&contractPrefill.answers.length?contractPrefill.answers:null);setView('form')
     onContractPrefillHandled&&onContractPrefillHandled()
   }, [contractPrefill])
   const notifyNewMember=(name,trainer,regType)=>{
@@ -210,6 +211,19 @@ export default function PTContract({role, myTrainer, contractJump, onContractJum
           <div>
             {renewMode&&<div className="card" style={{marginBottom:12,background:'var(--green-light)',color:'var(--green-dark)',fontSize:13,fontWeight:500}}>🔄 {cur.name}님 재등록 · 새 계약 추가</div>}
             {editContractId&&<div className="card" style={{marginBottom:12,background:'var(--surface1)',color:'var(--text2)',fontSize:13,fontWeight:500}}>✏️ {cur.name}님 계약 정보 수정</div>}
+            {surveyAnswers&&surveyAnswers.length>0&&(
+              <details className="card" style={{marginBottom:12}}>
+                <summary style={{fontWeight:500,cursor:'pointer',listStyle:'none'}}>📋 상담 설문 내용 보기 ({surveyAnswers.length}개 문항)</summary>
+                <div style={{marginTop:10}}>
+                  {surveyAnswers.map((a,i)=>(
+                    <div key={i} style={{padding:'6px 0',borderTop:i>0?'0.5px solid var(--border)':'none'}}>
+                      <div style={{fontSize:12,color:'var(--text3)',marginBottom:2}}>{a.label}</div>
+                      <div style={{fontSize:13,color:'var(--text)'}}>{a.value||'—'}</div>
+                    </div>
+                  ))}
+                </div>
+              </details>
+            )}
             <div className="card" style={{marginBottom:12}}>
               <div style={{fontWeight:500,marginBottom:12}}>회원 정보</div>
               {[['이름','name','text','홍길동'],['연락처','phone','text','010-0000-0000'],['생년월일','birth','text','990101']].map(([l,k,t,ph])=>(

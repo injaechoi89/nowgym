@@ -51,7 +51,7 @@ export default function ConsultBookings({ onRegisterFromConsult }) {
   const setOutcome = (b, outcome) => {
     setBookings(list => list.map(x => x.id===b.id ? {...x, outcome} : x))
     if (outcome==='converted' && onRegisterFromConsult) {
-      onRegisterFromConsult({name:b.name, phone:b.phone, trainer:b.trainer, goal:b.memo||''})
+      onRegisterFromConsult({name:b.name, phone:b.phone, trainer:b.trainer, goal:b.memo||'', answers:b.answers||[]})
     }
   }
 
