@@ -1,6 +1,6 @@
 import {useState} from 'react'
 import {useSyncedState} from '../useSyncedState.js'
-import {TRAINERS,SALARY_POLICY_INIT,salaryPolicyFor,MT,ML,HOL_RECORDS_INIT,getTier,fmt,fmtM,sumHolidayBonus,PT_INSEN_TRAINERS,PT_INSEN_POLICY_INIT,ptInsenPolicyFor,ptInsenGroupTotal,ptInsenFor,getQInsen,getYInsen,calcWithholding,WITHHOLDING_TRAINERS,VAC_DATA,VACATION_QUOTA_INIT,VAC_CASHOUT_RATE,remainingVacationDays,vacationCashOut} from '../data.js'
+import {TRAINERS,SALARY_POLICY_INIT,salaryPolicyFor,MT,QT,ML,HOL_RECORDS_INIT,getTier,fmt,fmtM,sumHolidayBonus,PT_INSEN_TRAINERS,PT_INSEN_POLICY_INIT,ptInsenPolicyFor,ptInsenGroupTotal,ptInsenFor,getQInsen,getYInsen,calcWithholding,WITHHOLDING_TRAINERS,VAC_DATA,VACATION_QUOTA_INIT,VAC_CASHOUT_RATE,remainingVacationDays,vacationCashOut} from '../data.js'
 import {useLiveSales} from '../useLiveSales.js'
 
 export default function Salary({role, myTrainer}) {
@@ -21,7 +21,8 @@ export default function Salary({role, myTrainer}) {
   const totalManwon = Math.round(d.total/10000)
   const mi = getTier(MT,totalManwon)[1]
   const qInfo = getQInsen(key,MONTH_SALES)
-  const qEnds=[3,6,9,12]; const hasQ=qEnds.includes(month)&&qInfo.insen>0
+  const qEnds=[3,6,9,12]; const isQEndMonth=qEnds.includes(month); const hasQ=isQEndMonth&&qInfo.insen>0
+  const qTierDesc = QT.filter(t=>t[0]>0).map(t=>`${t[0].toLocaleString()}만↑ ${fmt(t[1])}`).join(' · ')
   const yInfo = getYInsen(key,MONTH_SALES)
   const hasY = month===12&&yInfo.insen>0
   const hasVacCash = month===12
@@ -201,8 +202,11 @@ export default function Salary({role, myTrainer}) {
                   <span className="rv" style={{color:'#E05A2B'}}>{hol>0?'+'+fmt(hol):'0원'}</span>
                 </div>
                 <div className="rrow">
-                  <span className="rl">분기 인센 <span style={{fontSize:10,background:'var(--blue-light)',color:'var(--blue-dark)',padding:'1px 6px',borderRadius:8,marginLeft:4}}>분기</span>{hasQ&&<span style={{fontSize:10,color:'var(--text3)',display:'block',marginTop:2}}>{qInfo.label}</span>}</span>
-                  <span className="rv" style={{color:hasQ?'var(--blue)':'var(--text3)'}}>{hasQ?'+'+fmt(qI):'해당없음'}</span>
+                  <span className="rl">분기 인센 <span style={{fontSize:10,background:'var(--blue-light)',color:'var(--blue-dark)',padding:'1px 6px',borderRadius:8,marginLeft:4}}>분기</span>
+                    {isQEndMonth && <span style={{fontSize:10,color:'var(--text3)',display:'block',marginTop:2}}>{qInfo.label}{!hasQ&&' · 기준 미달'}</span>}
+                    {isQEndMonth && <span style={{fontSize:10,color:'var(--text3)',display:'block',marginTop:2}}>기준 {qTierDesc}</span>}
+                  </span>
+                  <span className="rv" style={{color:hasQ?'var(--blue)':'var(--text3)'}}>{isQEndMonth?(hasQ?'+'+fmt(qI):'0원'):'해당없음'}</span>
                 </div>
                 <div className="rrow">
                   <span className="rl">연 인센 <span style={{fontSize:10,background:'var(--blue-light)',color:'var(--blue-dark)',padding:'1px 6px',borderRadius:8,marginLeft:4}}>12월</span>{hasY&&<span style={{fontSize:10,color:'var(--text3)',display:'block',marginTop:2}}>{yInfo.label}</span>}</span>
