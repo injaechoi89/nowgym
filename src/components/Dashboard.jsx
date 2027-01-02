@@ -35,6 +35,9 @@ export default function Dashboard({role}) {
   const {monthSales:MONTH_SALES, monthKeys:SALES_MONTH_KEYS} = useLiveSales()
   const [idx, setIdx] = useState(SALES_MONTH_KEYS.length-1)
   const [members] = useSyncedState('nowgym-pt-members', PT_MEMBERS_INIT)
+  const salesYears = [...new Set(SALES_MONTH_KEYS.map(k=>+k.split('-')[0]))].sort((a,b)=>a-b)
+  const [ptView, setPtView] = useState('month') // 'month' | 'year'
+  const [ptYear, setPtYear] = useState(()=>salesYears[salesYears.length-1])
   if (role!=='원장님') {
     return (
       <div className="card" style={{textAlign:'center',padding:'3rem 1rem',color:'var(--text3)'}}>
@@ -52,6 +55,9 @@ export default function Dashboard({role}) {
   const methods=[{label:'카드',val:d.card,c:'#378ADD'},{label:'계좌이체',val:d.account,c:'#1D9E75'},{label:'키오스크',val:d.kiosk,c:'#6B5CE7'},{label:'현금',val:d.cash,c:'#BA7517'}]
   const maxT = Math.max(...SALES_MONTH_KEYS.map(k=>MONTH_SALES[k].total))
   const regStats = computeTrainerRegStats(members, +year, month)
+  const ptYearKeys = SALES_MONTH_KEYS.filter(k=>k.startsWith(ptYear+'-'))
+  const ptYearTotals = {}
+  TRAINERS.forEach(t => { ptYearTotals[t.name] = ptYearKeys.reduce((sum,k)=>sum+(MONTH_SALES[k].trainer[t.name]||0),0) })
   return (
     <div>
       <div className="cal-nav" style={{marginBottom:16}}>
@@ -118,8 +124,24 @@ export default function Dashboard({role}) {
           )})}
         </div>
         <div className="card">
-          <div className="card-title">트레이너별 PT 매출</div>
-          {TRAINERS.map((tr,i)=>{const amt=d.trainer[tr.name]||0;const max=Math.max(...Object.values(d.trainer));return(
+          <div className="card-title" style={{display:'flex',alignItems:'center',justifyContent:'space-between',flexWrap:'wrap',gap:8}}>
+            <span>트레이너별 PT 매출</span>
+            <div style={{display:'flex',gap:4}}>
+              <button className={`btn ${ptView==='month'?'btn-g':'btn-outline'}`} style={{padding:'4px 10px',fontSize:11}} onClick={()=>setPtView('month')}>이번 달</button>
+              <button className={`btn ${ptView==='year'?'btn-g':'btn-outline'}`} style={{padding:'4px 10px',fontSize:11}} onClick={()=>setPtView('year')}>연간</button>
+            </div>
+          </div>
+          {ptView==='year' && (
+            <div style={{display:'flex',alignItems:'center',justifyContent:'center',gap:10,margin:'4px 0 10px'}}>
+              <button className="cal-nav-btn" disabled={salesYears.indexOf(ptYear)<=0} onClick={()=>setPtYear(y=>salesYears[salesYears.indexOf(y)-1])}>◀</button>
+              <span style={{fontSize:12,color:'var(--text3)'}}>{ptYear}년</span>
+              <button className="cal-nav-btn" disabled={salesYears.indexOf(ptYear)>=salesYears.length-1} onClick={()=>setPtYear(y=>salesYears[salesYears.indexOf(y)+1])}>▶</button>
+            </div>
+          )}
+          {TRAINERS.map((tr,i)=>{
+            const amt = ptView==='month' ? (d.trainer[tr.name]||0) : (ptYearTotals[tr.name]||0)
+            const max = ptView==='month' ? Math.max(...Object.values(d.trainer)) : Math.max(...Object.values(ptYearTotals))
+            return(
             <div key={tr.name} style={{display:'flex',alignItems:'center',gap:10,padding:'7px 0',borderBottom:i<TRAINERS.length-1?'0.5px solid var(--border)':'none'}}>
               <div className={`av ${tr.av}`} style={{width:32,height:32,fontSize:11}}>{tr.short}</div>
               <div style={{flex:1}}>
@@ -128,7 +150,7 @@ export default function Dashboard({role}) {
               </div>
               <div style={{textAlign:'right'}}>
                 <div style={{fontSize:13,fontWeight:500,color:'var(--green)'}}>{fmtM(amt)}</div>
-                <div style={{fontSize:11,color:'var(--text3)'}}>{(()=>{const pi=ptInsenFor(tr.name,d.trainer,ptPolicy);return pi>0?'인센 +'+fmt(pi):'인센 해당없음'})()}</div>
+                <div style={{fontSize:11,color:'var(--text3)'}}>{ptView==='month' ? (()=>{const pi=ptInsenFor(tr.name,d.trainer,ptPolicy);return pi>0?'인센 +'+fmt(pi):'인센 해당없음'})() : `${ptYearKeys.length}개월 합산`}</div>
               </div>
             </div>
           )})}

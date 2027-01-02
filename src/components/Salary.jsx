@@ -78,6 +78,12 @@ export default function Salary({role, myTrainer}) {
   const maxMonthlyTotal = Math.max(...monthlyExcInjaeTotals.map(m=>m.total))
   const monthlyMyTotals = SALES_MONTH_KEYS.map(mk => ({mk, total: calcTotalForMonth(myTrainer, mk)}))
   const maxMyMonthlyTotal = Math.max(...monthlyMyTotals.map(m=>m.total))
+  // 트레이너별 1년 총 월급: 선택한 연도에 데이터가 있는 달들의 월급(calcTotalForMonth)을 그대로 합산합니다.
+  const salaryYears = [...new Set(SALES_MONTH_KEYS.map(k=>+k.split('-')[0]))].sort((a,b)=>a-b)
+  const [salaryYear, setSalaryYear] = useState(()=>salaryYears[salaryYears.length-1])
+  const salaryYearKeys = SALES_MONTH_KEYS.filter(k=>k.startsWith(salaryYear+'-'))
+  const yearlyTotalsByTrainer = {}
+  visibleTrainers.forEach(t => { yearlyTotalsByTrainer[t.name] = salaryYearKeys.reduce((sum,mk)=>sum+calcTotalForMonth(t.name, mk), 0) })
   const monthConfirms = confirms[key] || {}
   const monthLabel = `${year}년 ${ML[month-1]}`
   const fmtConfirmTime = ts => {
@@ -218,6 +224,33 @@ export default function Salary({role, myTrainer}) {
                   <span style={{fontWeight:500,color:'var(--text)'}}>{withheld?(payView==='net'?'세후 실지급액':'세전 합계'):'최종 합계'}</span>
                   <span style={{fontSize:16,fontWeight:600,color:'var(--green)'}}>{fmt(viewTotal)}</span>
                 </div>
+              </div>
+            </div>
+          )
+        })}
+      </div>
+      <div className="card" style={{marginTop:16}}>
+        <div className="card-title" style={{display:'flex',alignItems:'center',justifyContent:'space-between',flexWrap:'wrap',gap:8}}>
+          <span>트레이너별 1년 총 {payView==='net'?'실지급액':'세전 월급'}</span>
+          <div style={{display:'flex',alignItems:'center',gap:8}}>
+            <button className="cal-nav-btn" disabled={salaryYears.indexOf(salaryYear)<=0} onClick={()=>setSalaryYear(y=>salaryYears[salaryYears.indexOf(y)-1])}>◀</button>
+            <span style={{fontSize:12,color:'var(--text3)'}}>{salaryYear}년</span>
+            <button className="cal-nav-btn" disabled={salaryYears.indexOf(salaryYear)>=salaryYears.length-1} onClick={()=>setSalaryYear(y=>salaryYears[salaryYears.indexOf(y)+1])}>▶</button>
+          </div>
+        </div>
+        {visibleTrainers.map((tr,i)=>{
+          const amt = yearlyTotalsByTrainer[tr.name]||0
+          const max = Math.max(...Object.values(yearlyTotalsByTrainer))
+          return (
+            <div key={tr.name} style={{display:'flex',alignItems:'center',gap:10,padding:'7px 0',borderBottom:i<visibleTrainers.length-1?'0.5px solid var(--border)':'none'}}>
+              <div className={`av ${tr.av}`} style={{width:32,height:32,fontSize:11}}>{tr.short}</div>
+              <div style={{flex:1}}>
+                <div style={{fontSize:13,fontWeight:500,marginBottom:4}}>{tr.name}</div>
+                <div className="bar-bg"><div className="bar-fill" style={{width:(max?Math.round(amt/max*100):0)+'%',background:'var(--green)'}}></div></div>
+              </div>
+              <div style={{textAlign:'right'}}>
+                <div style={{fontSize:13,fontWeight:500,color:'var(--green)'}}>{fmt(amt)}</div>
+                <div style={{fontSize:11,color:'var(--text3)'}}>{salaryYearKeys.length}개월 합산</div>
               </div>
             </div>
           )
