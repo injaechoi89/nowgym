@@ -1,12 +1,14 @@
 import { useState } from 'react'
 import { useSyncedState } from '../useSyncedState.js'
 import { setSyncedValueConfirmed } from '../docStore.js'
-import { CONSULT_STORE_KEY, CONSULT_INIT, CONSULT_SETTINGS_STORE_KEY, CONSULT_SETTINGS_INIT } from '../data.js'
+import { CONSULT_STORE_KEY, CONSULT_INIT, CONSULT_SETTINGS_STORE_KEY, CONSULT_SETTINGS_INIT, TRAINER_FULL_NAME, TRAINER_PROFILE_STORE_KEY, TRAINER_PROFILE_INIT } from '../data.js'
+import TrainerPhoto from './TrainerPhoto.jsx'
 
 // 상담 예약자가 로그인 없이, 카카오톡으로 받은 본인 전용 링크로 상담 전 설문을 작성하는 공개 화면입니다.
 export default function ConsultSurveyView({ token }) {
   const [bookings] = useSyncedState(CONSULT_STORE_KEY, CONSULT_INIT)
   const [settings] = useSyncedState(CONSULT_SETTINGS_STORE_KEY, CONSULT_SETTINGS_INIT)
+  const [trainerProfiles] = useSyncedState(TRAINER_PROFILE_STORE_KEY, TRAINER_PROFILE_INIT)
   const booking = bookings.find(b => b.token === token)
   const [answers, setAnswers] = useState({})
   const [justSubmitted, setJustSubmitted] = useState(false)
@@ -63,6 +65,21 @@ export default function ConsultSurveyView({ token }) {
           <div style={{fontSize:20,fontWeight:600}}>🏋️ 나우짐 PT 상담 설문</div>
           <div style={{fontSize:13,color:'var(--text3)',marginTop:4}}>{booking.name}님, 상담 전 아래 내용을 작성해주세요.</div>
         </div>
+        {booking.trainer && (
+          <div className="card" style={{marginBottom:14}}>
+            <div className="card-title">담당 트레이너</div>
+            <div style={{display:'flex',alignItems:'center',gap:12}}>
+              <div style={{width:48,height:48,borderRadius:'50%',background:'var(--surface1)',flexShrink:0,overflow:'hidden'}}>
+                <TrainerPhoto trainerName={booking.trainer} style={{width:48,height:48,borderRadius:'50%',objectFit:'cover',display:'block'}}/>
+              </div>
+              <div style={{flex:1,minWidth:0}}>
+                <div style={{fontSize:14,fontWeight:500}}>{TRAINER_FULL_NAME[booking.trainer] || booking.trainer} 트레이너</div>
+                <div style={{fontSize:12,color:'var(--text3)',overflow:'hidden',textOverflow:'ellipsis',whiteSpace:'nowrap'}}>{trainerProfiles[booking.trainer]?.intro || '소개가 아직 등록되지 않았어요'}</div>
+              </div>
+            </div>
+            <a href={`?trainer=${booking.trainer}`} className="btn btn-outline" style={{display:'block',textAlign:'center',textDecoration:'none',padding:'9px 0',fontSize:13,marginTop:12}}>프로필 보기 →</a>
+          </div>
+        )}
         {settings.intro && (
           <div className="card" style={{marginBottom:14}}>
             <p style={{fontSize:13,color:'var(--text2)',lineHeight:1.7,whiteSpace:'pre-wrap',margin:0}}>{settings.intro}</p>
