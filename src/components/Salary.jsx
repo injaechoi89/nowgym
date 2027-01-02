@@ -1,6 +1,6 @@
 import {useState} from 'react'
 import {useSyncedState} from '../useSyncedState.js'
-import {TRAINERS,SALARY_POLICY_INIT,salaryPolicyFor,MT,QT,ML,HOL_RECORDS_INIT,getTier,fmt,fmtM,sumHolidayBonus,PT_INSEN_TRAINERS,PT_INSEN_POLICY_INIT,ptInsenPolicyFor,ptInsenGroupTotal,ptInsenFor,getQInsen,getYInsen,calcWithholding,WITHHOLDING_TRAINERS,VAC_DATA,VACATION_QUOTA_INIT,VAC_CASHOUT_RATE,remainingVacationDays,vacationCashOut} from '../data.js'
+import {TRAINERS,SALARY_POLICY_INIT,salaryPolicyFor,MT,QT,AT,ML,HOL_RECORDS_INIT,getTier,fmt,fmtM,sumHolidayBonus,PT_INSEN_TRAINERS,PT_INSEN_POLICY_INIT,ptInsenPolicyFor,ptInsenGroupTotal,ptInsenFor,getQInsen,getYInsen,calcWithholding,WITHHOLDING_TRAINERS,VAC_DATA,VACATION_QUOTA_INIT,VAC_CASHOUT_RATE,remainingVacationDays,vacationCashOut} from '../data.js'
 import {useLiveSales} from '../useLiveSales.js'
 
 export default function Salary({role, myTrainer}) {
@@ -22,9 +22,14 @@ export default function Salary({role, myTrainer}) {
   const mi = getTier(MT,totalManwon)[1]
   const qInfo = getQInsen(key,MONTH_SALES)
   const qEnds=[3,6,9,12]; const isQEndMonth=qEnds.includes(month); const hasQ=isQEndMonth&&qInfo.insen>0
-  const qTierDesc = QT.filter(t=>t[0]>0).map(t=>`${t[0].toLocaleString()}만↑ ${fmt(t[1])}`).join(' · ')
+  // 다음 구간(아직 못 넘은 것 중 가장 가까운 것) 하나만 보여주고, 전체 구간표는 눌렀을 때 팝업으로.
+  const nearestTier = (tiers, sum) => tiers.find(t=>t[0]>0 && t[0]>sum) || null
+  const [tierModal, setTierModal] = useState(null)
+  const miNext = nearestTier(MT, totalManwon)
+  const qNext = nearestTier(QT, qInfo.qSum||0)
   const yInfo = getYInsen(key,MONTH_SALES)
   const hasY = month===12&&yInfo.insen>0
+  const yNext = nearestTier(AT, yInfo.ySum||0)
   const hasVacCash = month===12
   const ptPolicy = ptInsenPolicyFor(key, PT_INSEN_POLICY_INIT)
   const ptGroupTotal = ptPolicy.type==='group' ? ptInsenGroupTotal(d.trainer, ptPolicy) : 0
@@ -181,7 +186,10 @@ export default function Salary({role, myTrainer}) {
                 <div className="rrow"><span className="rl">과업 인센티브</span><span className="rv g">+{fmt(taskInsen)}</span></div>
                 <div style={{fontSize:11,fontWeight:500,color:'var(--text3)',padding:'6px 0 3px'}}>센터 매출 연동</div>
                 <div className="rrow">
-                  <span className="rl">센터 매출 인센 <span style={{fontSize:10,color:'var(--text3)'}}>{totalManwon.toLocaleString()}만원 구간</span></span>
+                  <span className="rl" style={{cursor:'pointer'}} onClick={()=>setTierModal({title:'센터 매출 인센 구간', tiers:MT})}>
+                    센터 매출 인센 <span style={{fontSize:10,color:'var(--text3)'}}>{totalManwon.toLocaleString()}만원 구간</span>
+                    <span style={{fontSize:10,color:'var(--text3)',display:'block',marginTop:2}}>{miNext?`다음 구간 ${miNext[0].toLocaleString()}만↑ ${fmt(miNext[1])}`:'최고 구간 달성'}</span>
+                  </span>
                   <span className="rv g">{mi>0?'+'+fmt(mi):'0원'}</span>
                 </div>
                 <div style={{fontSize:11,fontWeight:500,color:'var(--text3)',padding:'6px 0 3px'}}>PT 인센</div>
@@ -202,15 +210,20 @@ export default function Salary({role, myTrainer}) {
                   <span className="rv" style={{color:'#E05A2B'}}>{hol>0?'+'+fmt(hol):'0원'}</span>
                 </div>
                 <div className="rrow">
-                  <span className="rl">분기 인센 <span style={{fontSize:10,background:'var(--blue-light)',color:'var(--blue-dark)',padding:'1px 6px',borderRadius:8,marginLeft:4}}>분기</span>
+                  <span className="rl" style={{cursor:'pointer'}} onClick={()=>setTierModal({title:'분기 인센 구간', tiers:QT})}>
+                    분기 인센 <span style={{fontSize:10,background:'var(--blue-light)',color:'var(--blue-dark)',padding:'1px 6px',borderRadius:8,marginLeft:4}}>분기</span>
                     {isQEndMonth && <span style={{fontSize:10,color:'var(--text3)',display:'block',marginTop:2}}>{qInfo.label}{!hasQ&&' · 기준 미달'}</span>}
-                    {isQEndMonth && <span style={{fontSize:10,color:'var(--text3)',display:'block',marginTop:2}}>기준 {qTierDesc}</span>}
+                    {isQEndMonth && <span style={{fontSize:10,color:'var(--text3)',display:'block',marginTop:2}}>{qNext?`다음 구간 ${qNext[0].toLocaleString()}만↑ ${fmt(qNext[1])}`:'최고 구간 달성'}</span>}
                   </span>
                   <span className="rv" style={{color:hasQ?'var(--blue)':'var(--text3)'}}>{isQEndMonth?(hasQ?'+'+fmt(qI):'0원'):'해당없음'}</span>
                 </div>
                 <div className="rrow">
-                  <span className="rl">연 인센 <span style={{fontSize:10,background:'var(--blue-light)',color:'var(--blue-dark)',padding:'1px 6px',borderRadius:8,marginLeft:4}}>12월</span>{hasY&&<span style={{fontSize:10,color:'var(--text3)',display:'block',marginTop:2}}>{yInfo.label}</span>}</span>
-                  <span className="rv" style={{color:hasY?'var(--blue)':'var(--text3)'}}>{hasY?'+'+fmt(yI):'해당없음'}</span>
+                  <span className="rl" style={{cursor:'pointer'}} onClick={()=>setTierModal({title:'연 인센 구간', tiers:AT})}>
+                    연 인센 <span style={{fontSize:10,background:'var(--blue-light)',color:'var(--blue-dark)',padding:'1px 6px',borderRadius:8,marginLeft:4}}>12월</span>
+                    {month===12 && <span style={{fontSize:10,color:'var(--text3)',display:'block',marginTop:2}}>{yInfo.label}{!hasY&&' · 기준 미달'}</span>}
+                    {month===12 && <span style={{fontSize:10,color:'var(--text3)',display:'block',marginTop:2}}>{yNext?`다음 구간 ${yNext[0].toLocaleString()}만↑ ${fmt(yNext[1])}`:'최고 구간 달성'}</span>}
+                  </span>
+                  <span className="rv" style={{color:hasY?'var(--blue)':'var(--text3)'}}>{month===12?(hasY?'+'+fmt(yI):'0원'):'해당없음'}</span>
                 </div>
                 <div className="rrow">
                   <span className="rl">미사용 휴가 현금 <span style={{fontSize:10,background:'var(--blue-light)',color:'var(--blue-dark)',padding:'1px 6px',borderRadius:8,marginLeft:4}}>12월</span>{hasVacCash&&VAC_CASHOUT_RATE[tr.name]&&<span style={{fontSize:10,color:'var(--text3)',display:'block',marginTop:2}}>남은 {vacDays}일 × {fmt(VAC_CASHOUT_RATE[tr.name])}</span>}</span>
@@ -299,6 +312,25 @@ export default function Salary({role, myTrainer}) {
                 </div>
               )
             })}
+          </div>
+        </div>
+      )}
+      {tierModal && (
+        <div className="modal-backdrop" onClick={e=>e.target===e.currentTarget&&setTierModal(null)}>
+          <div className="modal">
+            <div className="modal-title">{tierModal.title}</div>
+            <table style={{width:'100%',borderCollapse:'collapse',fontSize:13}}>
+              <thead><tr>{['매출 구간','인센 금액'].map(h=><th key={h} style={{padding:'6px 4px',textAlign:'left',color:'var(--text3)',fontWeight:500,borderBottom:'0.5px solid var(--border)'}}>{h}</th>)}</tr></thead>
+              <tbody>
+                {tierModal.tiers.map((t,i)=>(
+                  <tr key={i}>
+                    <td style={{padding:'6px 4px',borderBottom:'0.5px solid var(--border)'}}>{t[0]===0?'0원~':`${t[0].toLocaleString()}만원↑`}</td>
+                    <td style={{padding:'6px 4px',borderBottom:'0.5px solid var(--border)',fontWeight:500}}>{fmt(t[1])}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            <button className="btn btn-g" style={{width:'100%',marginTop:14}} onClick={()=>setTierModal(null)}>닫기</button>
           </div>
         </div>
       )}
