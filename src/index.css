@@ -143,6 +143,11 @@ textarea { resize: none; line-height: 1.6; }
 .dots-row { display: flex; flex-wrap: wrap; gap: 2px; justify-content: center; }
 .cdot { width: 7px; height: 7px; border-radius: 50%; }
 
+/* 접었다 펼치는(<details>) 카드의 화살표 - 기본 마커는 숨기고, 오른쪽 화살표가 펼쳐지면 회전합니다 */
+summary.dd-summary { list-style: none; }
+summary.dd-summary::-webkit-details-marker { display: none; }
+details[open] > summary.dd-summary .dd-arrow { transform: rotate(90deg); }
+
 /* 모달 */
 .modal-backdrop { position: fixed; inset: 0; background: rgba(0,0,0,0.5); display: flex; align-items: center; justify-content: center; z-index: 100; }
 .modal { background: var(--surface); border-radius: 14px; padding: 22px; width: 480px; max-width: 90vw; max-height: 85vh; overflow-y: auto; }

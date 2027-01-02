@@ -213,7 +213,10 @@ export default function PTContract({role, myTrainer, contractJump, onContractJum
             {editContractId&&<div className="card" style={{marginBottom:12,background:'var(--surface1)',color:'var(--text2)',fontSize:13,fontWeight:500}}>✏️ {cur.name}님 계약 정보 수정</div>}
             {surveyAnswers&&surveyAnswers.length>0&&(
               <details className="card" style={{marginBottom:12}}>
-                <summary style={{fontWeight:500,cursor:'pointer',listStyle:'none'}}>📋 상담 설문 내용 보기 ({surveyAnswers.length}개 문항)</summary>
+                <summary className="dd-summary" style={{fontWeight:500,cursor:'pointer',display:'flex',alignItems:'center',justifyContent:'space-between'}}>
+                  <span>📋 상담 설문 내용 보기 ({surveyAnswers.length}개 문항)</span>
+                  <span className="dd-arrow" style={{fontSize:12,color:'var(--text3)',transition:'transform .15s',flexShrink:0}}>▶</span>
+                </summary>
                 <div style={{marginTop:10}}>
                   {surveyAnswers.map((a,i)=>(
                     <div key={i} style={{padding:'6px 0',borderTop:i>0?'0.5px solid var(--border)':'none'}}>
